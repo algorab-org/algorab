@@ -5,6 +5,7 @@ import org.algorab.ast.*
 import org.algorab.util.FileName
 import org.algorab.util.SourcePosition
 import org.algorab.util.Table
+import org.algorab.util.Table.Key
 import purelogic.*
 
 /**
@@ -59,14 +60,28 @@ case class ResolutionContext(
   def declarePredefType(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalType(name, id))
     .copy(
-      symbols = symbols.withValue(
-        Symbol.Class(
-          id = id,
-          name = name,
-          owner = Some(SymbolId.Root),
-          position = SourcePosition.BuiltIn
+      symbols =
+        val objectId = symbols.next.max(id) + 1
+        symbols.withEntry(
+          id,
+          Symbol.Class(
+            id = id,
+            name = name,
+            owner = Some(SymbolId.Root),
+            companionObject = symbols.next.max(id) + 1,
+            position = SourcePosition.BuiltIn
+          )
         )
-      )
+        .withEntry(
+          objectId,
+          Symbol.Object(
+            id = objectId,
+            name = name,
+            owner = Some(SymbolId.Root),
+            companionClass = Some(id),
+            position = SourcePosition.BuiltIn
+          )
+        )
     )
 
   /**
@@ -154,6 +169,10 @@ object ResolutionContext:
    */
   def getOwner(id: SymbolId): Resolution[Option[SymbolId]] =
     get.symbols(id).owner
+
+  def getOwningClass(id: SymbolId): Resolution[Option[Symbol.Class]] =
+    get.symbols(id).owner.map(get.symbols(_)).collect:
+      case clazz: Symbol.Class => clazz
 
   /**
    * The current scope.

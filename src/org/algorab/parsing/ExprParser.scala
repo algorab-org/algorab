@@ -28,6 +28,7 @@ object ExprParser:
     case Token.LChar(value, position)      => Expr.LChar(value, position)
     case Token.LString(value, position)    => Expr.LString(value, position)
     case Token.Ident(identifier, position) => Expr.VarCall(identifier, position)
+    case Token.This(position)              => Expr.This(position)
     case _                                 => Parser.backtrack
 
   val termParser: AlgorabParser[Token, Expr] = Parser.firstOf(

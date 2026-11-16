@@ -26,14 +26,14 @@ object Typer:
    * @return the given type with fully concrete references aka no generic or inferred
    */
   def resolveType(tpe: resolved.Type): typed.Type = tpe match
-    case resolved.Type.Ref(symbol)                  => typed.Type.Class(symbol)
+    case resolved.Type.Ref(symbol)                  => typed.Type.Instance(symbol)
     case resolved.Type.TypeFunction(params, output) => typed.Type.TypeFunction(params, resolveType(output))
     case resolved.Type.Apply(tpe, args)             => typed.Type.Apply(resolveType(tpe), args.map(resolveType))
     case resolved.Type.Inferred                     => throw AssertionError("Resolving Inferred type")
 
   def resolveGenerics(tpe: typed.Type, args: Map[SymbolId, typed.Type]): typed.Type = tpe match
     case typed.Type.Nothing                      => typed.Type.Nothing
-    case typed.Type.Class(symbol)                => args.getOrElse(symbol, tpe)
+    case typed.Type.Instance(symbol)             => args.getOrElse(symbol, tpe)
     case typed.Type.Function(inputs, output)     => typed.Type.Function(inputs.map(resolveGenerics(_, args)), resolveGenerics(output, args))
     case typed.Type.TypeFunction(params, output) => typed.Type.TypeFunction(params, resolveGenerics(output, args))
     case typed.Type.Apply(tpe, typeArgs)         => typed.Type.Apply(resolveGenerics(tpe, args), typeArgs.map(resolveGenerics(_, args)))
@@ -66,7 +66,7 @@ object Typer:
       substitutions: Map[SymbolId, typed.Type]
   ): Typing[Map[SymbolId, typed.Type]] =
     formal match
-      case typed.Type.Class(symbol) if genericParams.contains(symbol) =>
+      case typed.Type.Instance(symbol) if genericParams.contains(symbol) =>
         substitutions.get(symbol) match
           case None =>
             substitutions.updated(symbol, actual)
@@ -266,7 +266,7 @@ object Typer:
           else
             resolveType(tpe)
 
-        case resolved.Definition.Function(symbol, typeParams, params, retType, body, position) =>
+        case resolved.Definition.Function(symbol, typeParams, params, retType, _, position) =>
           val typedParams = params.map(typeParam)
           val typedRetType = resolveType(retType)
           typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
@@ -275,21 +275,28 @@ object Typer:
           if typeParams.isEmpty then functionType
           else typed.Type.TypeFunction(typeParams, functionType)
 
+        case resolved.Definition.Class(symbol, typeParams, params, _, position) =>
+          // TODO add member info into classes/objects
+          val typedParams = params.map(typeParam)
+          typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
+          val objectType = typed.Type.Instance(get.symbols(symbol).asInstanceOf[Symbol.Class].companionObject)
+          objectType
       TypeContext.assignType(symbol, definitionType)
       definitionType
 
   def typeDefinition(definition: resolved.Definition): Typing[typed.Definition] =
+    @tailrec
+    def getFunctionType(tpe: typed.Type): (List[typed.Type], typed.Type) = tpe match
+      case typed.Type.Function(inputs, output)                                    => (inputs, output)
+      case typed.Type.TypeFunction(params, output)                                => getFunctionType(output)
+      case typed.Type.Instance(id) if get.symbols(id).isInstanceOf[Symbol.Object] => ???
+      case _ => throw AssertionError(s"Function definition with non-function type: $tpe")
+
     val resolvedType = resolveDefinitionType(definition.symbol)
     definition match
       case resolved.Definition.Val(symbol, tpe, expr, mutable, position) =>
         typed.Definition.Val(symbol, resolvedType, typeExprTo(expr, resolvedType), mutable, position)
       case resolved.Definition.Function(symbol, typeParams, params, retType, body, position) =>
-        @tailrec
-        def getFunctionType(tpe: typed.Type): (List[typed.Type], typed.Type) = tpe match
-          case typed.Type.Function(inputs, output)     => (inputs, output)
-          case typed.Type.TypeFunction(params, output) => getFunctionType(output)
-          case _                                       => throw AssertionError(s"Function definition with non-function type: $tpe")
-
         if resolvedType == typed.Type.Invalid then
           typed.Definition.Function(symbol, Nil, typed.Type.Invalid, typed.Expr.Invalid(typed.Type.Invalid, body.position), position)
         else
@@ -299,6 +306,18 @@ object Typer:
             params.map(_.symbol).zip(resolvedParams),
             resolvedRetType,
             typeExprTo(body, resolvedRetType),
+            position
+          )
+
+      case resolved.Definition.Class(symbol, typeParams, params, definitions, position) =>
+        if resolvedType == typed.Type.Invalid then
+          typed.Definition.Class(symbol, Nil, Nil, position)
+        else
+          val (resolvedParams, resolvedRetType) = getFunctionType(resolvedType)
+          typed.Definition.Class(
+            symbol,
+            params.map(_.symbol).zip(resolvedParams),
+            definitions.map(typeDefinition),
             position
           )
 
@@ -316,7 +335,10 @@ object Typer:
         get.declarations
           .get(symbol)
           .toList
-          .flatMap(_.asInstanceOf[resolved.Definition.Function].params)
+          .flatMap:
+            case resolved.Definition.Function(_, _, params, _, _, _) => params
+            case resolved.Definition.Class(_, _, params, _, _)       => params
+            case decl                                                => throw AssertionError(s"Not a function: $decl")
 
       params.lastOption match
         case Some(resolved.Param.Varargs(varargSymbol, _, _)) =>

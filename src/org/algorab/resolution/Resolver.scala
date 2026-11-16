@@ -195,7 +195,16 @@ object Resolver:
       ResolutionContext.declareTerm(Symbol.Function(_, name, None, position)).asInstanceOf[Unit]
     case raw.Definition.Class(name, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
-      ResolutionContext.declareTerm(Symbol.Class(_, name, None, position)).asInstanceOf[Unit]
+      val objectId = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
+        case Some(id, symbol: Symbol.Object) if symbol.companionClass == None => id
+        case _ => ResolutionContext.declareTerm(Symbol.Object(_, name, None, None, position))
+
+      val classId = ResolutionContext.declareType(Symbol.Class(_, name, None, objectId, position))
+      update(ctx =>
+        ctx.copy(
+          symbols = ctx.symbols.withEntry(objectId, ctx.symbols(objectId).asInstanceOf[Symbol.Object].copy(companionClass = Some(classId)))
+        )
+      )
 
   /**
    * Resolve the given definition.
@@ -230,9 +239,9 @@ object Resolver:
             position
           )
       )
-    //TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
+    // TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
     case raw.Definition.Class(name, typeParams, params, definitions, position) =>
-      val id = ResolutionContext.getLocalTerm(name, position)
+      val id = ResolutionContext.getLocalType(name, position)
       ResolutionContext.inNewScope(Some(id))(
         ResolutionContext.assignDeclaration(id):
           val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
@@ -277,8 +286,20 @@ object Resolver:
     case raw.Expr.Mod(left, right, position)          => resolved.Expr.Mod(resolveExpr(left), resolveExpr(right), position)
     case raw.Expr.And(left, right, position)          => resolved.Expr.And(resolveExpr(left), resolveExpr(right), position)
     case raw.Expr.Or(left, right, position)           => resolved.Expr.Or(resolveExpr(left), resolveExpr(right), position)
-    case raw.Expr.VarCall(name, position)             => resolved.Expr.VarCall(ResolutionContext.getLocalTerm(name, position), position)
-    case raw.Expr.Assign(name, expr, position) => resolved.Expr.Assign(ResolutionContext.getLocalTerm(name, position), resolveExpr(expr), position)
+    case raw.Expr.VarCall(name, position) =>
+      val id = ResolutionContext.getLocalTerm(name, position)
+      ResolutionContext.getOwningClass(id) match
+        case Some(clazz) => write(ResolutionError.MemberReferenceWithoutThis(name, clazz.name, position))
+        case _           =>
+
+      resolved.Expr.VarCall(id, position)
+    case raw.Expr.Assign(name, expr, position) =>
+      val id = ResolutionContext.getLocalTerm(name, position)
+      ResolutionContext.getOwningClass(id) match
+        case Some(clazz) => write(ResolutionError.MemberReferenceWithoutThis(name, clazz.name, position))
+        case _           =>
+
+      resolved.Expr.Assign(id, resolveExpr(expr), position)
     case raw.Expr.Select(expr, member, position) =>
       resolveExpr(expr) match
         case resolvedExpr @ resolved.Expr.VarCall(symbol, symbolPosition) =>

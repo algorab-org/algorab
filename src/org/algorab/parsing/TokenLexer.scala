@@ -146,6 +146,7 @@ object TokenLexer:
     "mut" -> Token.Mut.apply,
     "class" -> Token.Class.apply,
     "is" -> Token.Is.apply,
+    "this" -> Token.This.apply,
     "package" -> Token.Package.apply,
     "import" -> Token.Import.apply,
     "as" -> Token.As.apply

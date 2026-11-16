@@ -319,6 +319,13 @@ enum Token derives CanEqual:
    */
   case Is(position: SourcePosition)
 
+    /**
+   * The `this` symbol.
+   *
+   * @param position the source position of this token
+   */
+  case This(position: SourcePosition)
+
   /**
    * The `package` symbol.
    *
@@ -412,6 +419,7 @@ object Token:
     case Token.Mut          => "mut"
     case Token.Class        => "class"
     case Token.Is           => "is"
+    case Token.This         => "this"
     case Token.Package      => "package"
     case Token.Import       => "import"
     case Token.As           => "as"
