@@ -227,6 +227,8 @@ enum Expr:
    */
   case Select(expr: Expr, member: Identifier, position: SourcePosition)
 
+  case Instantiate(classId: SymbolId, typeArgs: List[Type], args: List[Expr], position: SourcePosition)
+
   /**
    * A function application.
    *

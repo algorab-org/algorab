@@ -28,7 +28,7 @@ def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[Seq[Program]] =
   val (resolvedContext, resolvedPrograms) = Resolver(parsed)
   AlgorabProgram.registerSymbols(resolvedContext.symbols.entries)
 
-  Typer(resolvedContext.symbols, resolvedContext.declarations)(resolvedPrograms)
+  Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
 
 /**
  * Run an Algorab program.

@@ -36,12 +36,13 @@ object Symbol:
      * @return a copy of this symbol with the new owner
      */
     def withOwner(owner: SymbolId): Symbol.Valid = this match
-      case Variable(id, name, _, mutable, position)      => Variable(id, name, Some(owner), mutable, position)
-      case Function(id, name, _, position)               => Function(id, name, Some(owner), position)
-      case Class(id, name, _, companionObject, position) => Class(id, name, Some(owner), companionObject, position)
-      case Object(id, name, _, companionClass, position) => Object(id, name, Some(owner), companionClass, position)
-      case TypeAlias(id, name, _, position)              => TypeAlias(id, name, Some(owner), position)
-      case _                                             => throw AssertionError(s"withOwner with $this")
+      case Variable(id, name, _, mutable, position) => Variable(id, name, Some(owner), mutable, position)
+      case Function(id, name, _, position)          => Function(id, name, Some(owner), position)
+      case Class(id, name, _, memberScope, constructor, companionObject, position) =>
+        Class(id, name, Some(owner), memberScope, constructor, companionObject, position)
+      case Object(id, name, _, memberScope, companionClass, position) => Object(id, name, Some(owner), memberScope, companionClass, position)
+      case TypeAlias(id, name, _, position)                           => TypeAlias(id, name, Some(owner), position)
+      case _                                                          => throw AssertionError(s"withOwner with $this")
 
   /**
    * A symbol that can be referenced by a namespace.
@@ -85,7 +86,7 @@ object Symbol:
       position: SourcePosition
   ) extends Valid
 
-  //TODO add Map[Identifier, Definition (SymbolId)]
+  // TODO add Map[Identifier, Definition (SymbolId)]
 
   /**
    * A class.
@@ -99,6 +100,8 @@ object Symbol:
       id: SymbolId,
       name: Identifier,
       owner: Option[SymbolId],
+      memberScope: ScopeId,
+      constructor: SymbolId,
       companionObject: SymbolId,
       position: SourcePosition
   ) extends Valid
@@ -115,6 +118,7 @@ object Symbol:
       id: SymbolId,
       name: Identifier,
       owner: Option[SymbolId],
+      memberScope: ScopeId,
       companionClass: Option[SymbolId],
       position: SourcePosition
   ) extends Valid

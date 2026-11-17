@@ -13,6 +13,8 @@ import org.algorab.util.SourcePosition
 import org.algorab.util.Table
 import purelogic.*
 import scala.annotation.tailrec
+import org.algorab.resolution.ResolutionScope
+import org.algorab.ast.ScopeId
 
 /**
  * The typing phase.
@@ -257,6 +259,7 @@ object Typer:
   def resolveDefinitionType(symbol: SymbolId): Typing[typed.Type] =
     if TypeContext.isTyped(symbol) then TypeContext.getType(symbol)
     else
+
       val definitionType = TypeContext.getDeclaration(symbol) match
         case resolved.Definition.Val(symbol, tpe, expr, mutable, position) =>
           if tpe == resolved.Type.Inferred then
@@ -281,16 +284,19 @@ object Typer:
           typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
           val objectType = typed.Type.Instance(get.symbols(symbol).asInstanceOf[Symbol.Class].companionObject)
           objectType
+
+        case resolved.Definition.Object(symbol, _, position) =>
+          typed.Type.Instance(symbol)
+
       TypeContext.assignType(symbol, definitionType)
       definitionType
 
   def typeDefinition(definition: resolved.Definition): Typing[typed.Definition] =
     @tailrec
     def getFunctionType(tpe: typed.Type): (List[typed.Type], typed.Type) = tpe match
-      case typed.Type.Function(inputs, output)                                    => (inputs, output)
-      case typed.Type.TypeFunction(params, output)                                => getFunctionType(output)
-      case typed.Type.Instance(id) if get.symbols(id).isInstanceOf[Symbol.Object] => ???
-      case _ => throw AssertionError(s"Function definition with non-function type: $tpe")
+      case typed.Type.Function(inputs, output)     => (inputs, output)
+      case typed.Type.TypeFunction(params, output) => getFunctionType(output)
+      case _                                       => throw AssertionError(s"Function definition with non-function type: $tpe")
 
     val resolvedType = resolveDefinitionType(definition.symbol)
     definition match
@@ -313,10 +319,20 @@ object Typer:
         if resolvedType == typed.Type.Invalid then
           typed.Definition.Class(symbol, Nil, Nil, position)
         else
-          val (resolvedParams, resolvedRetType) = getFunctionType(resolvedType)
+          val typedParams = params.map(typeParam(_).usageType)
           typed.Definition.Class(
             symbol,
-            params.map(_.symbol).zip(resolvedParams),
+            params.map(_.symbol).zip(typedParams),
+            definitions.map(typeDefinition),
+            position
+          )
+
+      case resolved.Definition.Object(symbol, definitions, position) =>
+        if resolvedType == typed.Type.Invalid then
+          typed.Definition.Class(symbol, Nil, Nil, position)
+        else
+          typed.Definition.Object(
+            symbol,
             definitions.map(typeDefinition),
             position
           )
@@ -555,6 +571,7 @@ object Typer:
    */
   def apply(
       symbols: Table[SymbolId, Symbol],
+      scopes: Table[ScopeId, ResolutionScope],
       declarations: Map[SymbolId, resolved.Definition]
   )(programs: Seq[resolved.Program]): AlgorabProgram[Seq[typed.Program]] =
-    Typing(symbols, declarations)(programs.map(typeProgram))
+    Typing(symbols, scopes, declarations)(programs.map(typeProgram))

@@ -68,6 +68,8 @@ case class ResolutionContext(
             id = id,
             name = name,
             owner = Some(SymbolId.Root),
+            memberScope = ScopeId.Invalid,
+            constructor = SymbolId.Invalid,
             companionObject = symbols.next.max(id) + 1,
             position = SourcePosition.BuiltIn
           )
@@ -78,6 +80,7 @@ case class ResolutionContext(
             id = objectId,
             name = name,
             owner = Some(SymbolId.Root),
+            memberScope = ScopeId.Invalid,
             companionClass = Some(id),
             position = SourcePosition.BuiltIn
           )
@@ -333,7 +336,7 @@ object ResolutionContext:
    * @param symbol the symbol to add to the scope table
    * @return the given symbol
    */
-  def declareSymbol(symbol: Symbol.Valid): Resolution[Symbol.Valid] =
+  def declareSymbol[A <: Symbol](symbol: A): Resolution[A] =
     val context = get
     set(context.copy(symbols = context.symbols.withValue(symbol)))
     symbol
@@ -412,15 +415,12 @@ object ResolutionContext:
    */
   def inNewScope[A](owner: Option[SymbolId])(body: Resolution[A]): Resolution[A] =
     val currentOwner = currentScope.owner
-    update(context =>
-      context.copy(
-        scopePath = context.scopes.next :: context.scopePath,
-        scopes = context.scopes.withValue(ResolutionScope.empty(currentOwner.flatMap(_ => owner)))
-      )
-    )
-    val result = body
-    update(context => context.copy(scopePath = context.scopePath.tail))
-    result
+    val newScope = get.scopes.next
+    update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(currentOwner.flatMap(_ => owner)))))
+    inScope(newScope)(body)
+
+  def inScope[A](id: ScopeId)(body: Resolution[A]): Resolution[A] =
+    inScopePath(id :: get.scopePath)(body)
 
   /**
    * Evaluate the given body under the given scope path.

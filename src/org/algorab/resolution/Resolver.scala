@@ -195,11 +195,21 @@ object Resolver:
       ResolutionContext.declareTerm(Symbol.Function(_, name, None, position)).asInstanceOf[Unit]
     case raw.Definition.Class(name, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
+
       val objectId = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
         case Some(id, symbol: Symbol.Object) if symbol.companionClass == None => id
-        case _ => ResolutionContext.declareTerm(Symbol.Object(_, name, None, None, position))
+        case _ =>
+          val id = get.symbols.next
+          val objectScope = get.scopes.next
+          update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(Some(id)))))
+          ResolutionContext.declareTerm(Symbol.Object(_, name, None, objectScope, None, position))
 
-      val classId = ResolutionContext.declareType(Symbol.Class(_, name, None, objectId, position))
+      val classId = get.symbols.next
+      val classScope = get.scopes.next
+      val classConstructor = get.symbols.next + 1
+      update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(Some(classId)))))
+      ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, objectId, position)).asInstanceOf[Unit]
+      ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, position)).asInstanceOf[Unit]
       update(ctx =>
         ctx.copy(
           symbols = ctx.symbols.withEntry(objectId, ctx.symbols(objectId).asInstanceOf[Symbol.Object].copy(companionClass = Some(classId)))
@@ -242,9 +252,35 @@ object Resolver:
     // TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
     case raw.Definition.Class(name, typeParams, params, definitions, position) =>
       val id = ResolutionContext.getLocalType(name, position)
-      ResolutionContext.inNewScope(Some(id))(
+      val symbol = get.symbols(id).asInstanceOf[Symbol.Class]
+      ResolutionContext.inScope(symbol.memberScope)(
         ResolutionContext.assignDeclaration(id):
           val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
+
+          val constructor = ResolutionContext.assignDeclaration(symbol.constructor)(
+            resolved.Definition.Function(
+              symbol.constructor,
+              resolvedTypeParams,
+              resolvedParams,
+              resolved.Type.Ref(id),
+              resolved.Expr.Instantiate(
+                id,
+                resolvedTypeParams.map(resolved.Type.Ref.apply),
+                resolvedParams.map(param => resolved.Expr.VarCall(param.symbol, param.position)),
+                position
+              ),
+              position
+            )
+          )
+
+          if !get.declarations.contains(symbol.companionObject) then
+            ResolutionContext.assignDeclaration(symbol.companionObject)(
+              resolved.Definition.Object(
+                symbol.companionObject,
+                List(constructor),
+                position
+              )
+            ).asInstanceOf[Unit]
 
           declareAllStatements(definitions, false)
 

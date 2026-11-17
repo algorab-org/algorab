@@ -42,6 +42,8 @@ enum Definition:
    */
   case Class(symbol: SymbolId, typeParams: List[SymbolId], params: List[Param], definitions: List[Definition], position: SourcePosition)
 
+  case Object(symbol: SymbolId, definitions: List[Definition], position: SourcePosition)
+
   /**
    * The definition's unique id.
    */

@@ -9,4 +9,6 @@ enum Param:
 
   def symbol: SymbolId
 
+  def position: SourcePosition
+
   def isVarargs: Boolean = this.isInstanceOf[Varargs]

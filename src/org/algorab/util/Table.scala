@@ -6,6 +6,8 @@ case class Table[K, V](entries: Map[K, V], next: K)(using keyCap: Table.Key[K]):
 
   def apply(key: K): V = entries(key)
 
+  def get(key: K): Option[V] = entries.get(key)
+
   def withValue(value: V): Table[K, V] = this.copy(
     entries = entries.updated(next, value),
     next = keyCap.next(next)

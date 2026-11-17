@@ -34,12 +34,13 @@ enum Definition:
    * A class declaration.
    *
    * @param name the class's name
-   * @param typeParams the constructor's type parameters
    * @param params the constructor's parameters
    * @param definitions the class's members
    * @param position the source position of this definition
    */
   case Class(symbol: SymbolId, params: List[(SymbolId, Type)], definitions: List[Definition], position: SourcePosition)
+
+  case Object(symbol: SymbolId, definitions: List[Definition], position: SourcePosition)
 
   /**
    * The definition's unique id.

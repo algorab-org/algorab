@@ -7,6 +7,8 @@ import org.algorab.ast.resolved
 import org.algorab.ast.typed.Type
 import org.algorab.util.Table
 import purelogic.*
+import org.algorab.ast.ScopeId
+import org.algorab.resolution.ResolutionScope
 
 /**
  * The context used during the typing phase.
@@ -17,6 +19,7 @@ import purelogic.*
  */
 case class TypeContext(
     symbols: Table[SymbolId, Symbol],
+    scopes: Table[ScopeId, ResolutionScope],
     declarations: Map[SymbolId, resolved.Definition],
     types: Map[SymbolId, Option[Type]]
 )
@@ -31,8 +34,9 @@ object TypeContext:
    * @param declarations the declaration of each declared symbol, used for inference during the typing phase
    * @return a new type context with standard symbols types plus the given symbols and declaration
    */
-  def default(symbols: Table[SymbolId, Symbol], declarations: Map[SymbolId, resolved.Definition]): TypeContext = TypeContext(
+  def default(symbols: Table[SymbolId, Symbol], scopes: Table[ScopeId, ResolutionScope], declarations: Map[SymbolId, resolved.Definition]): TypeContext = TypeContext(
     symbols = symbols,
+    scopes = scopes,
     declarations = declarations,
     types = Map(
       SymbolId.Invalid -> Some(Type.Invalid),
