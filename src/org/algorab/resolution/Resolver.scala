@@ -196,22 +196,27 @@ object Resolver:
     case raw.Definition.Class(name, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
 
-      val objectId = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
-        case Some(id, symbol: Symbol.Object) if symbol.companionClass == None => id
+      val (objectId, objectSymbol) = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
+        case Some(id, symbol: Symbol.Object) if symbol.companionClass == None => (id, symbol)
         case _ =>
           val id = get.symbols.next
           val objectScope = get.scopes.next
           update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(Some(id)))))
-          ResolutionContext.declareTerm(Symbol.Object(_, name, None, objectScope, None, position))
+          (
+            ResolutionContext.declareTerm(Symbol.Object(_, name, None, objectScope, None, position)),
+            get.symbols(id).asInstanceOf[Symbol.Object]
+          )
 
       val classId = get.symbols.next
       val classScope = get.scopes.next
       val classConstructor = get.symbols.next + 1
-      update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(Some(classId)))))
       ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, objectId, position)).asInstanceOf[Unit]
       ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, position)).asInstanceOf[Unit]
       update(ctx =>
         ctx.copy(
+          scopes = ctx.scopes
+            .withEntry(objectSymbol.memberScope, ctx.scopes(objectSymbol.memberScope).withLocalTerm(Identifier("apply"), classConstructor, true))
+            .withValue(ResolutionScope.empty(Some(classId))),
           symbols = ctx.symbols.withEntry(objectId, ctx.symbols(objectId).asInstanceOf[Symbol.Object].copy(companionClass = Some(classId)))
         )
       )

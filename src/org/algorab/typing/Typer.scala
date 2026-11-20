@@ -2,6 +2,7 @@ package org.algorab.typing
 
 import org.algorab.AlgorabProgram
 import org.algorab.ast.Identifier
+import org.algorab.ast.ScopeId
 import org.algorab.ast.Symbol
 import org.algorab.ast.Symbol.Root.position
 import org.algorab.ast.SymbolId
@@ -9,12 +10,11 @@ import org.algorab.ast.raw.Statement
 import org.algorab.ast.resolved
 import org.algorab.ast.typed
 import org.algorab.resolution.ResolutionContext
+import org.algorab.resolution.ResolutionScope
 import org.algorab.util.SourcePosition
 import org.algorab.util.Table
 import purelogic.*
 import scala.annotation.tailrec
-import org.algorab.resolution.ResolutionScope
-import org.algorab.ast.ScopeId
 
 /**
  * The typing phase.
@@ -411,6 +411,26 @@ object Typer:
           val typedIndex = typeExprTo(argExprs.head, typed.Type.Int)
           typed.Expr.Apply(typedExpr, List(typedIndex), elementType, position)
 
+      case typed.Type.Instance(id) => get.symbols(id) match
+          case symbol: (Symbol.Class | Symbol.Object) =>
+            val scopeId = symbol match
+              case classSymbol: Symbol.Class   => classSymbol.memberScope
+              case objectSymbol: Symbol.Object => objectSymbol.memberScope
+
+            get.scopes(scopeId)
+              .localTerms
+              .get(Identifier("apply"))
+              .map((id, _) => (id, get.symbols(id))) match
+              case Some(applyId, applySymbol: Symbol.Function) =>
+                typeApply(resolved.Expr.Select(expr, Identifier("apply"), expr.position), args, expected, position)
+              case _ =>
+                write(TypeError.ApplyOnNonFunction(typedExpr.tpe, position))
+                typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case _ =>
+            write(TypeError.ApplyOnNonFunction(typedExpr.tpe, position))
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
       case typed.Type.Invalid => typed.Expr.Invalid(typed.Type.Invalid, position)
 
       case got =>
@@ -459,9 +479,17 @@ object Typer:
         case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
           typed.Expr.Select(typedExpr, member, typed.Type.Int, position)
 
-        case _ =>
-          write(TypeError.UnsupportedOOP(position))
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+        case typed.Type.Instance(id) =>
+          val scopeId = get.symbols(id) match
+            case clazz: Symbol.Class => clazz.memberScope
+            case obj: Symbol.Object  => obj.memberScope
+            case _                   => throw AssertionError("Instance of non-object/class")
+
+          get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
+            case Some(memberId, _) => typed.Expr.Select(typedExpr, member, resolveDefinitionType(memberId), position)
+            case None =>
+              write(TypeError.UnknownMember(id, member, position))
+              typed.Expr.Invalid(typed.Type.Invalid, position)
 
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)

@@ -70,6 +70,8 @@ enum TypeError extends AlgorabError.Frontend:
    */
   case UnsupportedOOP(position: SourcePosition)
 
+  case UnknownMember(owner: SymbolId, member: Identifier, position: SourcePosition)
+
   override def message: Show[Str] = this match
     case Mismatch(expected, got, _) =>
       val showExpected = expected match
@@ -99,9 +101,10 @@ enum TypeError extends AlgorabError.Frontend:
            |Expected parameters: ${expectedParams.map(ShowContext.getSymbolName).mkString(", ")}
            |Got: ${got.map(Printer.showType).mkString(", ")}""".strStripMargin
 
-    case IllegalVariadic(_)    => "Variadic arguments are not allowed here."
-    case RecursiveInference(_) => "Recursive definition needs explicit type."
-    case UnsupportedOOP(_)     => "Object-oriented programming (OOP) is not supported yet."
+    case IllegalVariadic(_)              => "Variadic arguments are not allowed here."
+    case RecursiveInference(_)           => "Recursive definition needs explicit type."
+    case UnsupportedOOP(_)               => "Object-oriented programming (OOP) is not supported yet."
+    case UnknownMember(owner, member, _) => str"$member is not a member of ${ShowContext.getSymbolName(owner)}"
 
 object TypeError:
 
