@@ -63,14 +63,7 @@ enum TypeError extends AlgorabError.Frontend:
    */
   case RecursiveInference(position: SourcePosition)
 
-  /**
-   * OOP is not supported yet. Emitted when trying to select a field/method.
-   *
-   * @param position the source position where the error occurred
-   */
-  case UnsupportedOOP(position: SourcePosition)
-
-  case UnknownMember(owner: SymbolId, member: Identifier, position: SourcePosition)
+  case UnknownMember(owner: Type, member: Identifier, position: SourcePosition)
 
   override def message: Show[Str] = this match
     case Mismatch(expected, got, _) =>
@@ -103,8 +96,7 @@ enum TypeError extends AlgorabError.Frontend:
 
     case IllegalVariadic(_)              => "Variadic arguments are not allowed here."
     case RecursiveInference(_)           => "Recursive definition needs explicit type."
-    case UnsupportedOOP(_)               => "Object-oriented programming (OOP) is not supported yet."
-    case UnknownMember(owner, member, _) => str"$member is not a member of ${ShowContext.getSymbolName(owner)}"
+    case UnknownMember(owner, member, _) => str"$member is not a member of ${Printer.showType(owner)}"
 
 object TypeError:
 

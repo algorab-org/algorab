@@ -259,12 +259,14 @@ object Typer:
   def resolveDefinitionType(symbol: SymbolId): Typing[typed.Type] =
     if TypeContext.isTyped(symbol) then TypeContext.getType(symbol)
     else
-
       val definitionType = TypeContext.getDeclaration(symbol) match
         case resolved.Definition.Val(symbol, tpe, expr, mutable, position) =>
           if tpe == resolved.Type.Inferred then
             TypeContext.startInferring(symbol)
+            //Clear logs from inferrence typing since they will be duplicated with `typeDefinition`
+            val snapshot = Writer.snapshot
             val typedExpr = typeExpr(expr)
+            Writer.rollback(snapshot)
             typedExpr.tpe
           else
             resolveType(tpe)
@@ -279,7 +281,6 @@ object Typer:
           else typed.Type.TypeFunction(typeParams, functionType)
 
         case resolved.Definition.Class(symbol, typeParams, params, _, position) =>
-          // TODO add member info into classes/objects
           val typedParams = params.map(typeParam)
           typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
           val objectType = typed.Type.Instance(get.symbols(symbol).asInstanceOf[Symbol.Class].companionObject)
@@ -389,7 +390,7 @@ object Typer:
       case typed.Type.Function(inputs, output) =>
         if inputs.sizeCompare(argExprs) != 0 then
           write(TypeError.ApplyMismatch(inputs, argExprs.map(typeExpr(_).tpe), position))
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+          typed.Expr.Invalid(output, position)
         else
           val typedArgs = argExprs.zip(inputs).map(typeExprTo)
           typed.Expr.Apply(typedExpr, typedArgs, output, position)
@@ -488,13 +489,28 @@ object Typer:
           get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
             case Some(memberId, _) => typed.Expr.Select(typedExpr, member, resolveDefinitionType(memberId), position)
             case None =>
-              write(TypeError.UnknownMember(id, member, position))
+              write(TypeError.UnknownMember(typedExpr.tpe, member, position))
               typed.Expr.Invalid(typed.Type.Invalid, position)
+
+        case typed.Type.Invalid =>
+          typed.Expr.Invalid(typed.Type.Invalid, position)
+
+        case _ =>
+          write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+          typed.Expr.Invalid(typed.Type.Invalid, position)
 
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)
       val elementType = typedExprs.foldLeft(typed.Type.Nothing)((tpe, expr) => unify(tpe, expr.tpe))
       typed.Expr.Array(typedExprs, elementType, position)
+
+    //Since Instantiate can only be synthetized, no further verification is needed
+    case resolved.Expr.Instantiate(classId, typeArgs, args, position) =>
+      val tpe =
+        if typeArgs.isEmpty then typed.Type.Instance(classId)
+        else typed.Type.Apply(typed.Type.Instance(classId), typeArgs.map(resolveType))
+      
+      typed.Expr.Instantiate(classId, args.map(typeExpr), tpe, position)
 
     case resolved.Expr.Apply(expr, args, position) => typeApply(expr, args, None, position)
 
