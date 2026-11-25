@@ -15,6 +15,7 @@ import org.algorab.ast.resolved
 import org.algorab.util.SourcePosition
 import purelogic.*
 import scala.annotation.tailrec
+import org.algorab.resolution.ResolutionContext.currentScope
 
 /**
  * The name resolution phase.
@@ -201,7 +202,7 @@ object Resolver:
         case _ =>
           val id = get.symbols.next
           val objectScope = get.scopes.next
-          update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(Some(id)))))
+          update(ctx => ctx.copy(scopes = ctx.scopes.withEntry(objectScope, ResolutionScope.empty(Some(id)))))
           (
             ResolutionContext.declareTerm(Symbol.Object(_, name, None, objectScope, None, position)),
             get.symbols(id).asInstanceOf[Symbol.Object]
@@ -216,7 +217,7 @@ object Resolver:
         ctx.copy(
           scopes = ctx.scopes
             .withEntry(objectSymbol.memberScope, ctx.scopes(objectSymbol.memberScope).withLocalTerm(Identifier("apply"), classConstructor, true))
-            .withValue(ResolutionScope.empty(Some(classId))),
+            .withEntry(classScope, ResolutionScope.empty(Some(classId))),
           symbols = ctx.symbols.withEntry(objectId, ctx.symbols(objectId).asInstanceOf[Symbol.Object].copy(companionClass = Some(classId)))
         )
       )
@@ -356,6 +357,19 @@ object Resolver:
             resolved.Expr.Select(resolvedExpr, member, position)
 
         case resolvedExpr => resolved.Expr.Select(resolvedExpr, member, position)
+
+    case raw.Expr.This(position) =>
+      val idOpt = get
+        .scopePath
+        .map(get.scopes.apply)
+        .collectFirst:
+          case ResolutionScope(Some(id), _, _) if get.symbols(id).isInstanceOf[Symbol.Class] => id
+      
+      idOpt match
+        case Some(classId) => resolved.Expr.VarCall(classId, position)
+        case None =>
+          write(ResolutionError.InvalidThis(position))
+          resolved.Expr.Invalid(position)
 
     case raw.Expr.Apply(expr, args, position) => resolved.Expr.Apply(resolveExpr(expr), args.map(resolveArgument), position)
     case raw.Expr.TypeApply(expr, args, position) => resolved.Expr.TypeApply(

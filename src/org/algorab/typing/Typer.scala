@@ -283,8 +283,7 @@ object Typer:
         case resolved.Definition.Class(symbol, typeParams, params, _, position) =>
           val typedParams = params.map(typeParam)
           typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
-          val objectType = typed.Type.Instance(get.symbols(symbol).asInstanceOf[Symbol.Class].companionObject)
-          objectType
+          typed.Type.Instance(symbol)
 
         case resolved.Definition.Object(symbol, _, position) =>
           typed.Type.Instance(symbol)

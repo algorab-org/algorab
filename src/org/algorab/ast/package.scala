@@ -14,7 +14,7 @@ object Identifier extends RefinedSubtype[String, Match["[a-zA-Z][a-zA-Z0-9]*"]]
  * An unique symbol identifier.
  */
 type SymbolId = SymbolId.T
-object SymbolId extends RefinedType[Int, GreaterEqual[-1]]:
+object SymbolId extends RefinedType[Int, GreaterEqual[-2]]:
 
   extension (x: SymbolId)
 

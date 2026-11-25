@@ -97,7 +97,8 @@ case class ResolutionContext(
   def declarePredefVariable(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalTerm(name, id, true))
     .copy(
-      symbols = symbols.withValue(
+      symbols = symbols.withEntry(
+        id,
         Symbol.Variable(
           id = id,
           name = name,
@@ -118,7 +119,8 @@ case class ResolutionContext(
   def declarePredefFunction(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalTerm(name, id, true))
     .copy(
-      symbols = symbols.withValue(
+      symbols = symbols.withEntry(
+        id,
         Symbol.Function(
           id = id,
           name = name,
