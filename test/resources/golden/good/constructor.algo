@@ -1,5 +1,5 @@
 class Foo(x: Int, x2: String) is
-  def y(): Int = this.x2
+  def y(): String = this.x2
 
 val foo = Foo(5, "a")
 println(foo.x)
