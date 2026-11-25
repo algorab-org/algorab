@@ -242,7 +242,7 @@ object Resolver:
       )
     case raw.Definition.Function(name, typeParams, params, retType, body, position) =>
       val id = ResolutionContext.getLocalTerm(name, position)
-      ResolutionContext.inNewScope(ResolutionContext.getOwner(id))(
+      ResolutionContext.inNewScope(Some(id))(
         ResolutionContext.assignDeclaration(id):
           val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
 
