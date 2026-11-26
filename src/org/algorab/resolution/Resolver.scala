@@ -263,12 +263,16 @@ object Resolver:
         ResolutionContext.assignDeclaration(id):
           val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
 
+          val constructorOutput =
+            if resolvedTypeParams.isEmpty then resolved.Type.Ref(id)
+            else resolved.Type.Apply(resolved.Type.Ref(id), resolvedTypeParams.map(resolved.Type.Ref.apply))
+
           val constructor = ResolutionContext.assignDeclaration(symbol.constructor)(
             resolved.Definition.Function(
               symbol.constructor,
               resolvedTypeParams,
               resolvedParams,
-              resolved.Type.Ref(id),
+              constructorOutput,
               resolved.Expr.Instantiate(
                 id,
                 resolvedTypeParams.map(resolved.Type.Ref.apply),

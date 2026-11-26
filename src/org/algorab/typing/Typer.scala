@@ -475,28 +475,34 @@ object Typer:
       typed.Expr.Assign(symbol, typeExprTo(expr, TypeContext.getType(symbol)), typed.Type.Unit, position)
     case resolved.Expr.Select(expr, member, position) =>
       val typedExpr = typeExpr(expr)
-      typedExpr.tpe match
-        case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
-          typed.Expr.Select(typedExpr, member, typed.Type.Int, position)
 
-        case typed.Type.Instance(id) =>
-          val scopeId = get.symbols(id) match
-            case clazz: Symbol.Class => clazz.memberScope
-            case obj: Symbol.Object  => obj.memberScope
-            case _                   => throw AssertionError("Instance of non-object/class")
+      def rec(tpe: typed.Type): typed.Expr =
+        tpe match
+          case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
+            typed.Expr.Select(typedExpr, member, typed.Type.Int, position)
 
-          get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
-            case Some(memberId, _) => typed.Expr.Select(typedExpr, member, resolveDefinitionType(memberId), position)
-            case None =>
-              write(TypeError.UnknownMember(typedExpr.tpe, member, position))
-              typed.Expr.Invalid(typed.Type.Invalid, position)
+          case typed.Type.Instance(id) =>
+            val scopeId = get.symbols(id) match
+              case clazz: Symbol.Class => clazz.memberScope
+              case obj: Symbol.Object  => obj.memberScope
+              case _                   => throw AssertionError("Instance of non-object/class")
 
-        case typed.Type.Invalid =>
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+            get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
+              case Some(memberId, _) => typed.Expr.Select(typedExpr, member, resolveDefinitionType(memberId), position)
+              case None =>
+                write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+                typed.Expr.Invalid(typed.Type.Invalid, position)
 
-        case _ =>
-          write(TypeError.UnknownMember(typedExpr.tpe, member, position))
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+          case typed.Type.Apply(tpe, args) =>
+            //TODO handle type fun (?) and instance cases
+            rec(resolveGenerics(tpe, args))
+
+          case typed.Type.Invalid =>
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case _ =>
+            write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+            typed.Expr.Invalid(typed.Type.Invalid, position)
 
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)
