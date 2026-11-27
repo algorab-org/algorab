@@ -494,8 +494,15 @@ object Typer:
                 typed.Expr.Invalid(typed.Type.Invalid, position)
 
           case typed.Type.Apply(tpe, args) =>
-            //TODO handle type fun (?) and instance cases
-            rec(resolveGenerics(tpe, args))
+            //TODO this logic might need to be refactored
+            val argsMap = tpe match
+              case typed.Type.Instance(symbol) =>
+                TypeContext.getDeclaration(symbol).asInstanceOf[resolved.Definition.Class].typeParams.zip(args).toMap
+              case typed.Type.TypeFunction(params, output) => params.zip(args).toMap
+              case _ => throw AssertionError("Apply on non-appliable type")
+          
+            val result = rec(tpe)
+            result.withType(resolveGenerics(result.tpe, argsMap))
 
           case typed.Type.Invalid =>
             typed.Expr.Invalid(typed.Type.Invalid, position)
@@ -503,6 +510,8 @@ object Typer:
           case _ =>
             write(TypeError.UnknownMember(typedExpr.tpe, member, position))
             typed.Expr.Invalid(typed.Type.Invalid, position)
+
+      rec(typedExpr.tpe)
 
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)
@@ -560,7 +569,6 @@ object Typer:
         case typed.Type.Apply(typed.Type.Array, List(elementType)) =>
           TypeContext.assignType(iterator, elementType)
           val typedBody = typeExpr(body)
-          // typed.Expr.For(iterator, typeExpr(iterable), typeExpr(body), typed.Type.Unit, position)
           val index = get.symbols.next
           update(ctx => ctx.copy(symbols = ctx.symbols.withValue(Symbol.Variable(index, Identifier("index"), None, true, position))))
           typed.Expr.Block(
