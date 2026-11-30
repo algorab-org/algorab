@@ -2,10 +2,11 @@ package org.algorab.ast
 
 import org.algorab.ast.typed.Type
 import org.algorab.runtime.Runtime
+import scala.collection.mutable
 
 opaque type Value <: Value.Raw = Value.Raw
 object Value:
-  type Raw = Boolean | Int | Double | Char | String | Unit | Array[Any] | FunctionRef | BuiltinFunction | Null
+  type Raw = Boolean | Int | Double | Char | String | Unit | Array[Any] | FunctionRef | BuiltinFunction | Instance | Null
 
   given CanEqual[Value, Value] = CanEqual.derived
 
@@ -36,3 +37,8 @@ object Value:
 
   object BuiltinFunction:
     def apply(f: Seq[Value] => Runtime[Value]): Value = new BuiltinFunction(f)
+
+  case class Instance(classId: SymbolId, fields: mutable.Map[SymbolId, Value])
+
+  object Instance:
+    def apply(classId: SymbolId, fields: mutable.Map[SymbolId, Value]): Value = new Value.Instance(classId, fields)

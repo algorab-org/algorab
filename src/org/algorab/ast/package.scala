@@ -36,6 +36,7 @@ object SymbolId extends RefinedType[Int, GreaterEqual[-2]]:
 
   given Table.Key[SymbolId] = Table.Key.refined
 
+  val ThisTerm: SymbolId = SymbolId(-2)
   val Invalid: SymbolId = SymbolId(-1)
   val Root: SymbolId = SymbolId(0)
 
@@ -54,6 +55,7 @@ object SymbolId extends RefinedType[Int, GreaterEqual[-2]]:
   val ReadIntTerm: SymbolId = SymbolId(12)
   val ReadFloatTerm: SymbolId = SymbolId(13)
   val ArrayTerm: SymbolId = SymbolId(14)
+  val ArraySizeTerm: SymbolId = SymbolId(15)
 
   given CanEqual[SymbolId, SymbolId] = CanEqual.derived
 

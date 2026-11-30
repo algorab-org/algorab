@@ -96,7 +96,7 @@ object Resolver:
           program
             .statements
             .flatMap:
-              case definition: raw.Definition => Some(resolveDefinition(definition))
+              case definition: raw.Definition => resolveDefinition(definition)
               case importClause: raw.Import =>
                 resolveImport(importClause)
                 None
@@ -139,12 +139,12 @@ object Resolver:
    * @param statement the statement to resolve
    * @return a representation of the same statement with all its names resolved
    */
-  def resolveStatement(statement: raw.Statement): Resolution[Option[resolved.Statement]] = statement match
+  def resolveStatement(statement: raw.Statement): Resolution[List[resolved.Statement]] = statement match
     case importClause: raw.Import =>
       resolveImport(importClause)
-      None
-    case definition: raw.Definition => Some(resolveDefinition(definition))
-    case expr: raw.Expr             => Some(resolveExpr(expr))
+      Nil
+    case definition: raw.Definition => resolveDefinition(definition)
+    case expr: raw.Expr             => List(resolveExpr(expr))
 
   /**
    * Resolve the given import clause.
@@ -228,80 +228,88 @@ object Resolver:
    * @param statement the definition to resolve
    * @return a representation of the same definition with all its names resolved
    */
-  def resolveDefinition(definition: raw.Definition): Resolution[resolved.Definition] = definition match
+  def resolveDefinition(definition: raw.Definition): Resolution[List[resolved.Definition]] = definition match
     case raw.Definition.Val(name, tpe, expr, mutable, position) =>
       ResolutionContext.initializeLocalTerm(name)
-      ResolutionContext.assignDeclaration(ResolutionContext.getLocalTerm(name, position))(
-        resolved.Definition.Val(
-          ResolutionContext.getLocalTerm(name, position),
-          resolveType(tpe, position),
-          resolveExpr(expr),
-          mutable,
-          position
+      List(
+          ResolutionContext.assignDeclaration(ResolutionContext.getLocalTerm(name, position))(
+          resolved.Definition.Val(
+            ResolutionContext.getLocalTerm(name, position),
+            resolveType(tpe, position),
+            resolveExpr(expr),
+            mutable,
+            position
+          )
         )
       )
     case raw.Definition.Function(name, typeParams, params, retType, body, position) =>
       val id = ResolutionContext.getLocalTerm(name, position)
       ResolutionContext.inNewScope(Some(id))(
-        ResolutionContext.assignDeclaration(id):
-          val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
+        List(
+          ResolutionContext.assignDeclaration(id):
+            val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
 
-          resolved.Definition.Function(
-            id,
-            resolvedTypeParams,
-            resolvedParams,
-            resolveType(retType, position),
-            resolveExpr(body),
-            position
-          )
+            resolved.Definition.Function(
+              id,
+              resolvedTypeParams,
+              resolvedParams,
+              resolveType(retType, position),
+              resolveExpr(body),
+              position
+            )
+        )
       )
     // TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
     case raw.Definition.Class(name, typeParams, params, definitions, position) =>
       val id = ResolutionContext.getLocalType(name, position)
       val symbol = get.symbols(id).asInstanceOf[Symbol.Class]
-      ResolutionContext.inScope(symbol.memberScope)(
-        ResolutionContext.assignDeclaration(id):
-          val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
+      ResolutionContext.inScope(symbol.memberScope):
+        val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
 
-          val constructorOutput =
-            if resolvedTypeParams.isEmpty then resolved.Type.Ref(id)
-            else resolved.Type.Apply(resolved.Type.Ref(id), resolvedTypeParams.map(resolved.Type.Ref.apply))
+        val constructorOutput =
+          if resolvedTypeParams.isEmpty then resolved.Type.Ref(id)
+          else resolved.Type.Apply(resolved.Type.Ref(id), resolvedTypeParams.map(resolved.Type.Ref.apply))
 
-          val constructor = ResolutionContext.assignDeclaration(symbol.constructor)(
-            resolved.Definition.Function(
-              symbol.constructor,
-              resolvedTypeParams,
-              resolvedParams,
-              constructorOutput,
-              resolved.Expr.Instantiate(
-                id,
-                resolvedTypeParams.map(resolved.Type.Ref.apply),
-                resolvedParams.map(param => resolved.Expr.VarCall(param.symbol, param.position)),
-                position
-              ),
+        val constructor = ResolutionContext.assignDeclaration(symbol.constructor)(
+          resolved.Definition.Function(
+            symbol.constructor,
+            resolvedTypeParams,
+            resolvedParams,
+            constructorOutput,
+            resolved.Expr.Instantiate(
+              id,
+              resolvedTypeParams.map(resolved.Type.Ref.apply),
+              resolvedParams.map(param => resolved.Expr.VarCall(param.symbol, param.position)),
               position
-            )
+            ),
+            position
           )
+        )
 
-          if !get.declarations.contains(symbol.companionObject) then
+        val companion =
+          if !get.declarations.contains(symbol.companionObject) then Some(
             ResolutionContext.assignDeclaration(symbol.companionObject)(
               resolved.Definition.Object(
                 symbol.companionObject,
                 List(constructor),
                 position
               )
-            ).asInstanceOf[Unit]
+            )
+          ) else None
 
-          declareAllStatements(definitions, false)
+        declareAllStatements(definitions, false)
 
-          resolved.Definition.Class(
-            id,
-            resolvedTypeParams,
-            resolvedParams,
-            definitions.map(resolveDefinition),
-            position
+        List(
+          ResolutionContext.assignDeclaration(id)(
+            resolved.Definition.Class(
+              id,
+              resolvedTypeParams,
+              resolvedParams,
+              definitions.flatMap(resolveDefinition),
+              position
+            )
           )
-      )
+        ) ++ companion
 
   /**
    * Resolve the given expression.
@@ -363,17 +371,16 @@ object Resolver:
         case resolvedExpr => resolved.Expr.Select(resolvedExpr, member, position)
 
     case raw.Expr.This(position) =>
-      val idOpt = get
+      val isInAClass = get
         .scopePath
         .map(get.scopes.apply)
-        .collectFirst:
-          case ResolutionScope(Some(id), _, _) if get.symbols(id).isInstanceOf[Symbol.Class] => id
+        .exists(_.owner.exists(id => get.symbols(id).isInstanceOf[Symbol.Class]))
       
-      idOpt match
-        case Some(classId) => resolved.Expr.VarCall(classId, position)
-        case None =>
-          write(ResolutionError.InvalidThis(position))
-          resolved.Expr.Invalid(position)
+      //TODO this c'est maintenant un symbole ou une expression à part (à voir). Note : probablement mieux une expr pour le typage
+      if isInAClass then resolved.Expr.VarCall(SymbolId.ThisTerm, position)
+      else
+        write(ResolutionError.InvalidThis(position))
+        resolved.Expr.Invalid(position)
 
     case raw.Expr.Apply(expr, args, position) => resolved.Expr.Apply(resolveExpr(expr), args.map(resolveArgument), position)
     case raw.Expr.TypeApply(expr, args, position) => resolved.Expr.TypeApply(

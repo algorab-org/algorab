@@ -479,7 +479,8 @@ object Typer:
       def rec(tpe: typed.Type): typed.Expr =
         tpe match
           case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
-            typed.Expr.Select(typedExpr, member, typed.Type.Int, position)
+            //TODO make it a pseudo-class
+            typed.Expr.Select(typedExpr, SymbolId.ArraySizeTerm, typed.Type.Int, position)
 
           case typed.Type.Instance(id) =>
             val scopeId = get.symbols(id) match
@@ -488,7 +489,7 @@ object Typer:
               case _                   => throw AssertionError("Instance of non-object/class")
 
             get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
-              case Some(memberId, _) => typed.Expr.Select(typedExpr, member, resolveDefinitionType(memberId), position)
+              case Some(memberId, _) => typed.Expr.Select(typedExpr, memberId, resolveDefinitionType(memberId), position)
               case None =>
                 write(TypeError.UnknownMember(typedExpr.tpe, member, position))
                 typed.Expr.Invalid(typed.Type.Invalid, position)
@@ -517,6 +518,8 @@ object Typer:
       val typedExprs = exprs.map(typeExpr)
       val elementType = typedExprs.foldLeft(typed.Type.Nothing)((tpe, expr) => unify(tpe, expr.tpe))
       typed.Expr.Array(typedExprs, elementType, position)
+
+    case resolved.Expr.This(classId, position) => typed.Expr.VarCall(SymbolId.ThisTerm, typed.Type.Instance(classId), position)
 
     //Since Instantiate can only be synthetized, no further verification is needed
     case resolved.Expr.Instantiate(classId, typeArgs, args, position) =>
@@ -577,7 +580,7 @@ object Typer:
               typed.Expr.While(
                 cond = typed.Expr.Less(
                   left = typed.Expr.VarCall(index, typed.Type.Int, position),
-                  right = typed.Expr.Select(typedIterable, Identifier("size"), typed.Type.Int, typedIterable.position),
+                  right = typed.Expr.Select(typedIterable, SymbolId.ArraySizeTerm, typed.Type.Int, typedIterable.position),
                   tpe = typed.Type.Boolean,
                   position = position
                 ),
@@ -630,5 +633,5 @@ object Typer:
       symbols: Table[SymbolId, Symbol],
       scopes: Table[ScopeId, ResolutionScope],
       declarations: Map[SymbolId, resolved.Definition]
-  )(programs: Seq[resolved.Program]): AlgorabProgram[Seq[typed.Program]] =
+  )(programs: Seq[resolved.Program]): AlgorabProgram[(Table[SymbolId, Symbol], Seq[typed.Program])] =
     Typing(symbols, scopes, declarations)(programs.map(typeProgram))

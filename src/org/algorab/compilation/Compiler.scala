@@ -138,6 +138,13 @@ object Compiler:
       CompilationContext.emit(Instruction.Push(Value(null), position))
       CompilationContext.emitStore(symbol, position)
 
+    case Definition.Class(symbol, _, definitions, position) =>
+      definitions.foreach(member => CompilationContext.declareMember(member.symbol, symbol))
+
+    case Definition.Object(symbol, definitions, position) =>
+      compileDeclaration(Definition.Class(symbol, Nil, definitions, position))
+      compileDeclaration(Definition.Val(symbol, Type.Instance(symbol), Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position), false, position))
+
   /**
    * Compile a definition.
    *
@@ -157,6 +164,20 @@ object Compiler:
       CompilationContext.addFunction(symbol, Function(instructions.toArray))
       CompilationContext.emit(Instruction.Push(Value.FunctionRef(symbol), position))
       CompilationContext.emitStore(symbol, position)
+
+    case Definition.Class(symbol, params, definitions, position) =>
+      val instructions = Compilation.locally:
+        params.reverse.foreach((param, _) => CompilationContext.emit(Instruction.Store(param, position)))
+        CompilationContext.emit(Instruction.Store(symbol, position))
+        definitions.foreach(compileDefinition)
+        CompilationContext.emit(Instruction.Load(symbol, position))
+        CompilationContext.emit(Instruction.Return(position))
+
+      CompilationContext.addFunction(symbol, Function(instructions.toArray))
+
+    case Definition.Object(symbol, definitions, position) => 
+      compileDefinition(Definition.Class(symbol, Nil, definitions, position))
+      compileDefinition(Definition.Val(symbol, Type.Instance(symbol), Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position), false, position))
 
   /**
    * Compile an expression.
@@ -215,7 +236,12 @@ object Compiler:
       CompilationContext.emit(Instruction.ToFloat(position))
     case Expr.Select(expr, member, _, position) =>
       compileExpr(expr)
-      CompilationContext.emit(Instruction.Select(member, position))
+      CompilationContext.emit(Instruction.LoadSelect(member, position))
+    case Expr.Instantiate(classId, args, _, position) =>
+      args.foreach(compileExpr)
+      CompilationContext.emit(Instruction.Instantiate(classId, position))
+      CompilationContext.emit(Instruction.Push(Value.FunctionRef(classId), position))
+      CompilationContext.emit(Instruction.Apply(ParamCount.assume(args.size + 1), position))
     case Expr.Apply(expr, args, _, position) =>
       args.foreach(compileExpr)
       compileExpr(expr)

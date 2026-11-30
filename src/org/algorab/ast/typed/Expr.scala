@@ -259,7 +259,7 @@ enum Expr:
    * @param member the name of the member to select
    * @param position the source position of this declaration
    */
-  case Select(expr: Expr, member: Identifier, tpe: Type, position: SourcePosition)
+  case Select(expr: Expr, member: SymbolId, tpe: Type, position: SourcePosition)
 
   case Instantiate(classId: SymbolId, args: List[Expr], tpe: Type, position: SourcePosition)
 

@@ -9,8 +9,10 @@ import org.algorab.ast.compiled.Module
 import org.algorab.ast.compiled.Program
 import org.algorab.ast.typed.Type
 import org.algorab.runtime.RuntimeContext.currentFrame
+import org.algorab.typing.TypePattern
 import org.algorab.util.SourcePosition
 import purelogic.*
+import scala.collection.mutable
 
 /**
  * The runtime phase, based on a stack VM.
@@ -46,6 +48,10 @@ object VM:
   def popFloat(position: SourcePosition): Runtime[Double] = RuntimeContext.pop match
     case value: Double => value
     case value         => fail(RuntimeError.simpleMismatch(Type.Float, value, position))
+
+  def popInstance(position: SourcePosition): Runtime[Value.Instance] = RuntimeContext.pop match
+    case value: Value.Instance => value
+    case value                 => fail(RuntimeError.TypeMismatch(TypePattern.Instance, value, position))
 
   /**
    * Apply a binary operation to two values.
@@ -122,6 +128,7 @@ object VM:
     case Instruction.ModFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ % _))
     case Instruction.Store(symbol, position)       => RuntimeContext.storeLocal(symbol, RuntimeContext.pop)
     case Instruction.StoreGlobal(symbol, position) => RuntimeContext.storeGlobal(symbol, RuntimeContext.pop)
+    case Instruction.StoreSelect(symbol, position) => popInstance(position).fields(symbol) = RuntimeContext.pop
     case Instruction.Load(symbol, position)        => RuntimeContext.push(RuntimeContext.loadLocal(symbol))
     case Instruction.LoadGlobal(symbol, position) =>
       val ctx = get
@@ -131,10 +138,13 @@ object VM:
       else
         loadModule(moduleId, ctx.modules(moduleId))
 
-    case Instruction.Select(member, position) =>
-      if member == Identifier("size") then
+    case Instruction.LoadSelect(member, position) =>
+      if member == SymbolId.ArraySizeTerm then
         RuntimeContext.push(Value(RuntimeContext.pop.asInstanceOf[Array[?]].size))
-      else throw AssertionError("OOP not supported yet")
+      else
+        RuntimeContext.push(popInstance(position).fields(member))
+
+    case Instruction.Instantiate(id, position) => RuntimeContext.push(Value.Instance(id, mutable.Map.empty))
 
     case Instruction.Apply(paramCount, position) =>
       val function = RuntimeContext.pop
@@ -170,8 +180,10 @@ object VM:
    * @param program the program to execute
    */
   def apply(program: Program): AlgorabProgram[Unit] =
+    println(program.functions.map((id, instrs) => (id, instrs.body.zipWithIndex.map((ins, i) => s"$i: $ins").mkString("\n"))).mkString("\n\n"))
     Runtime(program):
       loadModule(SymbolId.Root, program.modules(SymbolId.Root))
       while RuntimeContext.isRunning do
+        println(s"Instruction ${RuntimeContext.currentFrame.currentFunction} / ${RuntimeContext.currentFrame.position}")
         val instruction = RuntimeContext.nextInstruction
         interpret(instruction)
