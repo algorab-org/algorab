@@ -128,7 +128,11 @@ object VM:
     case Instruction.ModFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ % _))
     case Instruction.Store(symbol, position)       => RuntimeContext.storeLocal(symbol, RuntimeContext.pop)
     case Instruction.StoreGlobal(symbol, position) => RuntimeContext.storeGlobal(symbol, RuntimeContext.pop)
-    case Instruction.StoreSelect(symbol, position) => popInstance(position).fields(symbol) = RuntimeContext.pop
+    case Instruction.StoreSelect(symbol, position) =>
+      val inst = popInstance(position)
+      val value = RuntimeContext.pop
+      println(s"Store $value inside $inst#$symbol")
+      inst.fields(symbol) = value
     case Instruction.Load(symbol, position)        => RuntimeContext.push(RuntimeContext.loadLocal(symbol))
     case Instruction.LoadGlobal(symbol, position) =>
       val ctx = get
@@ -142,7 +146,10 @@ object VM:
       if member == SymbolId.ArraySizeTerm then
         RuntimeContext.push(Value(RuntimeContext.pop.asInstanceOf[Array[?]].size))
       else
-        RuntimeContext.push(popInstance(position).fields(member))
+        val instance = popInstance(position)
+        instance.fields(member) match
+          case Value.FunctionRef(id) => RuntimeContext.push(Value.MethodRef(id, Value(instance)))
+          case value                 => RuntimeContext.push(value)
 
     case Instruction.Instantiate(id, position) => RuntimeContext.push(Value.Instance(id, mutable.Map.empty))
 
@@ -154,6 +161,11 @@ object VM:
             symbol,
             RuntimeContext.popN(paramCount.value)
           )
+
+        case Value.MethodRef(symbol, receiver) => RuntimeContext.pushNewFrame(
+          symbol,
+          RuntimeContext.popN(paramCount.value) :+ receiver
+        )
 
         case Value.BuiltinFunction(f) =>
           RuntimeContext.push(f(RuntimeContext.popN(paramCount.value)))

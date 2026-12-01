@@ -167,10 +167,15 @@ object Compiler:
 
     case Definition.Class(symbol, params, definitions, position) =>
       val instructions = Compilation.locally:
-        params.reverse.foreach((param, _) => CompilationContext.emit(Instruction.Store(param, position)))
-        CompilationContext.emit(Instruction.Store(symbol, position))
+        CompilationContext.emit(Instruction.Store(SymbolId.ThisTerm, position))
+        params.reverse.foreach((param, _) =>
+          CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
+          CompilationContext.emit(Instruction.StoreSelect(param, position))
+        )
+        definitions.foreach(compileDeclaration)
         definitions.foreach(compileDefinition)
-        CompilationContext.emit(Instruction.Load(symbol, position))
+
+        CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
         CompilationContext.emit(Instruction.Return(position))
 
       CompilationContext.addFunction(symbol, Function(instructions.toArray))

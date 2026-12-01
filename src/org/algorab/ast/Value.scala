@@ -6,7 +6,8 @@ import scala.collection.mutable
 
 opaque type Value <: Value.Raw = Value.Raw
 object Value:
-  type Raw = Boolean | Int | Double | Char | String | Unit | Array[Any] | FunctionRef | BuiltinFunction | Instance | Null
+  type Raw = Boolean | Int | Double | Char | String | Unit | Array[Any]
+  | FunctionRef | MethodRef | BuiltinFunction | Instance | Null
 
   given CanEqual[Value, Value] = CanEqual.derived
 
@@ -32,6 +33,11 @@ object Value:
 
   object FunctionRef:
     def apply(id: SymbolId): Value = new FunctionRef(id)
+
+  case class MethodRef(id: SymbolId, receiver: Value)
+
+  object MethodRef:
+    def apply(id: SymbolId, receiver: Value): Value = new MethodRef(id, receiver)
 
   case class BuiltinFunction(f: Seq[Value] => Runtime[Value])
 

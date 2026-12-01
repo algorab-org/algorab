@@ -9,4 +9,5 @@ type ThisLowering[+A] = Reader[ThisLoweringContext] ?=> A
 
 object ThisLowering:
 
-  def apply[A](symbols: Table[SymbolId, Symbol])(program: ThisLowering[A]): A = Reader(symbols)(program)
+  def apply[A](symbols: Table[SymbolId, Symbol])(program: ThisLowering[A]): A =
+    Reader(ThisLoweringContext(symbols))(program)
