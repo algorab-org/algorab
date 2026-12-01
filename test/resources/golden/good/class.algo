@@ -1,0 +1,7 @@
+class Foo is
+  val x: Int = 5
+  def y(): String = "a"
+
+val foo = Foo()
+println(foo.x)
+println(foo.y())

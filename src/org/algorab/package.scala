@@ -13,6 +13,11 @@ import org.algorab.runtime.VM
 import org.algorab.show.ShowContext
 import org.algorab.typing.Typer
 import org.algorab.util.FileName
+import org.algorab.thisLowering.ThisLowerer
+import purelogic.*
+import org.algorab.util.Table
+import org.algorab.ast.SymbolId
+import org.algorab.ast.Symbol
 
 /**
  * Analyze an Algorab program represented by its sources.
@@ -21,14 +26,14 @@ import org.algorab.util.FileName
  * @param sources the program sources
  * @return the typed modules
  */
-def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[Seq[Program]] =
+def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[(Table[SymbolId, Symbol], Seq[Program])] =
   val sourceInfos = sources.map((name, source) => name -> (FileInfo.fromSource(name, source), source))
   AlgorabProgram.registerSources(sourceInfos.toMap)
   val parsed = sourceInfos.map((_, infoSource) => AlgorabParser(infoSource._1, infoSource._2))
   val (resolvedContext, resolvedPrograms) = Resolver(parsed)
   AlgorabProgram.registerSymbols(resolvedContext.symbols.entries)
 
-  Typer(resolvedContext.symbols, resolvedContext.declarations)(resolvedPrograms)
+  Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
 
 /**
  * Run an Algorab program.
@@ -37,7 +42,7 @@ def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[Seq[Program]] =
  * @return currently a sequence of typed programs, probably [[Unit]] or an exit code in the future.
  */
 def runProgram(sources: (FileName, String)*): AlgorabProgram[Unit] =
-  val typed = AlgorabProgram.abortIfErrors(analyzeProgram(sources*))
-  val compiled = Compiler(typed)
+  val (symbols, typed) = AlgorabProgram.abortIfErrors(analyzeProgram(sources*))
+  val compiled = Compiler(ThisLowerer(symbols)(typed))
 
   VM(compiled)

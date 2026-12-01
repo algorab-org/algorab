@@ -226,6 +226,8 @@ enum Expr:
    */
   case Select(expr: Expr, member: Identifier, position: SourcePosition)
 
+  case This(position: SourcePosition)
+
   /**
    * A function application.
    *

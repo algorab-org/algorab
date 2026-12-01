@@ -28,6 +28,7 @@ object ExprParser:
     case Token.LChar(value, position)      => Expr.LChar(value, position)
     case Token.LString(value, position)    => Expr.LString(value, position)
     case Token.Ident(identifier, position) => Expr.VarCall(identifier, position)
+    case Token.This(position)              => Expr.This(position)
     case _                                 => Parser.backtrack
 
   val termParser: AlgorabParser[Token, Expr] = Parser.firstOf(
@@ -251,36 +252,66 @@ object ExprParser:
     )
   )
 
+  val signatureParser: AlgorabParser[Token, (List[Identifier], List[Param])] = Parser.inOrder(
+    Parser.firstOf(
+      Parser.inOrder(
+        AlgorabParser.token[Token.SquareOpen],
+        Parser.commit(
+          Parser.inOrder(
+            Parser.separatedBy(identifierParser, AlgorabParser.token[Token.Comma]),
+            AlgorabParser.token[Token.SquareClosed]
+          )
+        )
+      ),
+      Nil
+    ),
+    AlgorabParser.token[Token.ParenOpen],
+    Parser.separatedBy(
+      paramParser,
+      AlgorabParser.token[Token.Comma]
+    ),
+    AlgorabParser.token[Token.ParenClosed]
+  )
+
   val funDefParser: AlgorabParser[Token, Definition] = Definition.Function.apply.tupled(
     AlgorabParser.tokenPosition(
       Parser.inOrder(
         AlgorabParser.token[Token.Def],
         Parser.commit(Parser.inOrder(
           identifierParser,
-          Parser.firstOf(
-            Parser.inOrder(
-              AlgorabParser.token[Token.SquareOpen],
-              Parser.commit(
-                Parser.inOrder(
-                  Parser.separatedBy(identifierParser, AlgorabParser.token[Token.Comma]),
-                  AlgorabParser.token[Token.SquareClosed]
-                )
-              )
-            ),
-            Nil
-          ),
-          AlgorabParser.token[Token.ParenOpen],
-          Parser.separatedBy(
-            paramParser,
-            AlgorabParser.token[Token.Comma]
-          ),
-          AlgorabParser.token[Token.ParenClosed],
+          signatureParser,
           Parser.firstOf(
             Parser.inOrder(AlgorabParser.token[Token.Colon], Parser.commit(typeParser)),
             Type.Inferred
           ),
           AlgorabParser.token[Token.Equal],
           exprParser
+        ))
+      )
+    )
+  )
+
+  val classDefParser: AlgorabParser[Token, Definition] = Definition.Class.apply.tupled(
+    AlgorabParser.tokenPosition(
+      Parser.inOrder(
+        AlgorabParser.token[Token.Class],
+        Parser.commit(Parser.inOrder(
+          identifierParser,
+          Parser.firstOf(
+            signatureParser,
+            (Nil, Nil)
+          ),
+          Parser.firstOf(
+            Parser.inOrder(
+              AlgorabParser.token[Token.Is],
+              Parser.commit(Parser.inOrder(
+                AlgorabParser.token[Token.Indent],
+                Parser.separatedBy(definitionParser, AlgorabParser.token[Token.Newline]),
+                AlgorabParser.token[Token.DeIndent]
+              ))
+            ),
+            Nil
+          )
         ))
       )
     )
@@ -326,7 +357,8 @@ object ExprParser:
 
   val definitionParser: AlgorabParser[Token, Definition] = Parser.firstOf(
     valDefParser,
-    funDefParser
+    funDefParser,
+    classDefParser
   )
 
   val exprParser: AlgorabParser[Token, Expr] = Parser.expect(

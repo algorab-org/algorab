@@ -2,6 +2,7 @@ package org.algorab.typing
 
 import org.algorab.AlgorabProgram
 import org.algorab.ast.Identifier
+import org.algorab.ast.ScopeId
 import org.algorab.ast.Symbol
 import org.algorab.ast.Symbol.Root.position
 import org.algorab.ast.SymbolId
@@ -9,6 +10,7 @@ import org.algorab.ast.raw.Statement
 import org.algorab.ast.resolved
 import org.algorab.ast.typed
 import org.algorab.resolution.ResolutionContext
+import org.algorab.resolution.ResolutionScope
 import org.algorab.util.SourcePosition
 import org.algorab.util.Table
 import purelogic.*
@@ -26,14 +28,14 @@ object Typer:
    * @return the given type with fully concrete references aka no generic or inferred
    */
   def resolveType(tpe: resolved.Type): typed.Type = tpe match
-    case resolved.Type.Ref(symbol)                  => typed.Type.Class(symbol)
+    case resolved.Type.Ref(symbol)                  => typed.Type.Instance(symbol)
     case resolved.Type.TypeFunction(params, output) => typed.Type.TypeFunction(params, resolveType(output))
     case resolved.Type.Apply(tpe, args)             => typed.Type.Apply(resolveType(tpe), args.map(resolveType))
     case resolved.Type.Inferred                     => throw AssertionError("Resolving Inferred type")
 
   def resolveGenerics(tpe: typed.Type, args: Map[SymbolId, typed.Type]): typed.Type = tpe match
     case typed.Type.Nothing                      => typed.Type.Nothing
-    case typed.Type.Class(symbol)                => args.getOrElse(symbol, tpe)
+    case typed.Type.Instance(symbol)             => args.getOrElse(symbol, tpe)
     case typed.Type.Function(inputs, output)     => typed.Type.Function(inputs.map(resolveGenerics(_, args)), resolveGenerics(output, args))
     case typed.Type.TypeFunction(params, output) => typed.Type.TypeFunction(params, resolveGenerics(output, args))
     case typed.Type.Apply(tpe, typeArgs)         => typed.Type.Apply(resolveGenerics(tpe, args), typeArgs.map(resolveGenerics(_, args)))
@@ -66,7 +68,7 @@ object Typer:
       substitutions: Map[SymbolId, typed.Type]
   ): Typing[Map[SymbolId, typed.Type]] =
     formal match
-      case typed.Type.Class(symbol) if genericParams.contains(symbol) =>
+      case typed.Type.Instance(symbol) if genericParams.contains(symbol) =>
         substitutions.get(symbol) match
           case None =>
             substitutions.updated(symbol, actual)
@@ -261,12 +263,15 @@ object Typer:
         case resolved.Definition.Val(symbol, tpe, expr, mutable, position) =>
           if tpe == resolved.Type.Inferred then
             TypeContext.startInferring(symbol)
+            //Clear logs from inferrence typing since they will be duplicated with `typeDefinition`
+            val snapshot = Writer.snapshot
             val typedExpr = typeExpr(expr)
+            Writer.rollback(snapshot)
             typedExpr.tpe
           else
             resolveType(tpe)
 
-        case resolved.Definition.Function(symbol, typeParams, params, retType, body, position) =>
+        case resolved.Definition.Function(symbol, typeParams, params, retType, _, position) =>
           val typedParams = params.map(typeParam)
           val typedRetType = resolveType(retType)
           typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
@@ -275,21 +280,29 @@ object Typer:
           if typeParams.isEmpty then functionType
           else typed.Type.TypeFunction(typeParams, functionType)
 
+        case resolved.Definition.Class(symbol, typeParams, params, _, position) =>
+          val typedParams = params.map(typeParam)
+          typedParams.foreach(param => TypeContext.assignType(param.symbol, param.usageType))
+          typed.Type.Instance(symbol)
+
+        case resolved.Definition.Object(symbol, _, position) =>
+          typed.Type.Instance(symbol)
+
       TypeContext.assignType(symbol, definitionType)
       definitionType
 
   def typeDefinition(definition: resolved.Definition): Typing[typed.Definition] =
+    @tailrec
+    def getFunctionType(tpe: typed.Type): (List[typed.Type], typed.Type) = tpe match
+      case typed.Type.Function(inputs, output)     => (inputs, output)
+      case typed.Type.TypeFunction(params, output) => getFunctionType(output)
+      case _                                       => throw AssertionError(s"Function definition with non-function type: $tpe")
+
     val resolvedType = resolveDefinitionType(definition.symbol)
     definition match
       case resolved.Definition.Val(symbol, tpe, expr, mutable, position) =>
         typed.Definition.Val(symbol, resolvedType, typeExprTo(expr, resolvedType), mutable, position)
       case resolved.Definition.Function(symbol, typeParams, params, retType, body, position) =>
-        @tailrec
-        def getFunctionType(tpe: typed.Type): (List[typed.Type], typed.Type) = tpe match
-          case typed.Type.Function(inputs, output)     => (inputs, output)
-          case typed.Type.TypeFunction(params, output) => getFunctionType(output)
-          case _                                       => throw AssertionError(s"Function definition with non-function type: $tpe")
-
         if resolvedType == typed.Type.Invalid then
           typed.Definition.Function(symbol, Nil, typed.Type.Invalid, typed.Expr.Invalid(typed.Type.Invalid, body.position), position)
         else
@@ -299,6 +312,28 @@ object Typer:
             params.map(_.symbol).zip(resolvedParams),
             resolvedRetType,
             typeExprTo(body, resolvedRetType),
+            position
+          )
+
+      case resolved.Definition.Class(symbol, typeParams, params, definitions, position) =>
+        if resolvedType == typed.Type.Invalid then
+          typed.Definition.Class(symbol, Nil, Nil, position)
+        else
+          val typedParams = params.map(typeParam(_).usageType)
+          typed.Definition.Class(
+            symbol,
+            params.map(_.symbol).zip(typedParams),
+            definitions.map(typeDefinition),
+            position
+          )
+
+      case resolved.Definition.Object(symbol, definitions, position) =>
+        if resolvedType == typed.Type.Invalid then
+          typed.Definition.Class(symbol, Nil, Nil, position)
+        else
+          typed.Definition.Object(
+            symbol,
+            definitions.map(typeDefinition),
             position
           )
 
@@ -316,7 +351,10 @@ object Typer:
         get.declarations
           .get(symbol)
           .toList
-          .flatMap(_.asInstanceOf[resolved.Definition.Function].params)
+          .flatMap:
+            case resolved.Definition.Function(_, _, params, _, _, _) => params
+            case resolved.Definition.Class(_, _, params, _, _)       => params
+            case decl                                                => throw AssertionError(s"Not a function: $decl")
 
       params.lastOption match
         case Some(resolved.Param.Varargs(varargSymbol, _, _)) =>
@@ -351,7 +389,7 @@ object Typer:
       case typed.Type.Function(inputs, output) =>
         if inputs.sizeCompare(argExprs) != 0 then
           write(TypeError.ApplyMismatch(inputs, argExprs.map(typeExpr(_).tpe), position))
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+          typed.Expr.Invalid(output, position)
         else
           val typedArgs = argExprs.zip(inputs).map(typeExprTo)
           typed.Expr.Apply(typedExpr, typedArgs, output, position)
@@ -372,6 +410,26 @@ object Typer:
         else
           val typedIndex = typeExprTo(argExprs.head, typed.Type.Int)
           typed.Expr.Apply(typedExpr, List(typedIndex), elementType, position)
+
+      case typed.Type.Instance(id) => get.symbols(id) match
+          case symbol: (Symbol.Class | Symbol.Object) =>
+            val scopeId = symbol match
+              case classSymbol: Symbol.Class   => classSymbol.memberScope
+              case objectSymbol: Symbol.Object => objectSymbol.memberScope
+
+            get.scopes(scopeId)
+              .localTerms
+              .get(Identifier("apply"))
+              .map((id, _) => (id, get.symbols(id))) match
+              case Some(applyId, applySymbol: Symbol.Function) =>
+                typeApply(resolved.Expr.Select(expr, Identifier("apply"), expr.position), args, expected, position)
+              case _ =>
+                write(TypeError.ApplyOnNonFunction(typedExpr.tpe, position))
+                typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case _ =>
+            write(TypeError.ApplyOnNonFunction(typedExpr.tpe, position))
+            typed.Expr.Invalid(typed.Type.Invalid, position)
 
       case typed.Type.Invalid => typed.Expr.Invalid(typed.Type.Invalid, position)
 
@@ -417,18 +475,59 @@ object Typer:
       typed.Expr.Assign(symbol, typeExprTo(expr, TypeContext.getType(symbol)), typed.Type.Unit, position)
     case resolved.Expr.Select(expr, member, position) =>
       val typedExpr = typeExpr(expr)
-      typedExpr.tpe match
-        case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
-          typed.Expr.Select(typedExpr, member, typed.Type.Int, position)
 
-        case _ =>
-          write(TypeError.UnsupportedOOP(position))
-          typed.Expr.Invalid(typed.Type.Invalid, position)
+      def rec(tpe: typed.Type): typed.Expr =
+        tpe match
+          case typed.Type.Apply(typed.Type.Array, _) if member == Identifier("size") =>
+            //TODO make it a pseudo-class
+            typed.Expr.Select(typedExpr, SymbolId.ArraySizeTerm, typed.Type.Int, position)
+
+          case typed.Type.Instance(id) =>
+            val scopeId = get.symbols(id) match
+              case clazz: Symbol.Class => clazz.memberScope
+              case obj: Symbol.Object  => obj.memberScope
+              case _                   => throw AssertionError("Instance of non-object/class")
+
+            get.scopes.get(scopeId).flatMap(_.localTerms.get(member)) match
+              case Some(memberId, _) => typed.Expr.Select(typedExpr, memberId, resolveDefinitionType(memberId), position)
+              case None =>
+                write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+                typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case typed.Type.Apply(tpe, args) =>
+            //TODO this logic might need to be refactored
+            val argsMap = tpe match
+              case typed.Type.Instance(symbol) =>
+                TypeContext.getDeclaration(symbol).asInstanceOf[resolved.Definition.Class].typeParams.zip(args).toMap
+              case typed.Type.TypeFunction(params, output) => params.zip(args).toMap
+              case _ => throw AssertionError("Apply on non-appliable type")
+          
+            val result = rec(tpe)
+            result.withType(resolveGenerics(result.tpe, argsMap))
+
+          case typed.Type.Invalid =>
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case _ =>
+            write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
+      rec(typedExpr.tpe)
 
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)
       val elementType = typedExprs.foldLeft(typed.Type.Nothing)((tpe, expr) => unify(tpe, expr.tpe))
       typed.Expr.Array(typedExprs, elementType, position)
+
+    case resolved.Expr.This(classId, position) => typed.Expr.VarCall(SymbolId.ThisTerm, typed.Type.Instance(classId), position)
+
+    //Since Instantiate can only be synthetized, no further verification is needed
+    case resolved.Expr.Instantiate(classId, typeArgs, args, position) =>
+      val tpe =
+        if typeArgs.isEmpty then typed.Type.Instance(classId)
+        else typed.Type.Apply(typed.Type.Instance(classId), typeArgs.map(resolveType))
+      
+      typed.Expr.Instantiate(classId, args.map(typeExpr), tpe, position)
 
     case resolved.Expr.Apply(expr, args, position) => typeApply(expr, args, None, position)
 
@@ -473,7 +572,6 @@ object Typer:
         case typed.Type.Apply(typed.Type.Array, List(elementType)) =>
           TypeContext.assignType(iterator, elementType)
           val typedBody = typeExpr(body)
-          // typed.Expr.For(iterator, typeExpr(iterable), typeExpr(body), typed.Type.Unit, position)
           val index = get.symbols.next
           update(ctx => ctx.copy(symbols = ctx.symbols.withValue(Symbol.Variable(index, Identifier("index"), None, true, position))))
           typed.Expr.Block(
@@ -482,7 +580,7 @@ object Typer:
               typed.Expr.While(
                 cond = typed.Expr.Less(
                   left = typed.Expr.VarCall(index, typed.Type.Int, position),
-                  right = typed.Expr.Select(typedIterable, Identifier("size"), typed.Type.Int, typedIterable.position),
+                  right = typed.Expr.Select(typedIterable, SymbolId.ArraySizeTerm, typed.Type.Int, typedIterable.position),
                   tpe = typed.Type.Boolean,
                   position = position
                 ),
@@ -533,6 +631,7 @@ object Typer:
    */
   def apply(
       symbols: Table[SymbolId, Symbol],
+      scopes: Table[ScopeId, ResolutionScope],
       declarations: Map[SymbolId, resolved.Definition]
-  )(programs: Seq[resolved.Program]): AlgorabProgram[Seq[typed.Program]] =
-    Typing(symbols, declarations)(programs.map(typeProgram))
+  )(programs: Seq[resolved.Program]): AlgorabProgram[(Table[SymbolId, Symbol], Seq[typed.Program])] =
+    Typing(symbols, scopes, declarations)(programs.map(typeProgram))

@@ -218,6 +218,8 @@ enum Instruction:
    */
   case StoreGlobal(symbol: SymbolId, position: SourcePosition)
 
+  case StoreSelect(symbol: SymbolId, position: SourcePosition)
+
   /**
    * Load a value from a local variable.
    *
@@ -234,7 +236,15 @@ enum Instruction:
    */
   case LoadGlobal(symbol: SymbolId, position: SourcePosition)
 
-  case Select(member: Identifier, position: SourcePosition)
+  case LoadSelect(member: SymbolId, position: SourcePosition)
+
+  /**
+    * Instantiate a new class, using the current scope as its members.
+    *
+    * @param id the id of the class to instantiate
+    * @param position the source position of this instruction
+    */
+  case Instantiate(id: SymbolId, position: SourcePosition)
 
   /**
    * Apply a function to arguments on the stack.

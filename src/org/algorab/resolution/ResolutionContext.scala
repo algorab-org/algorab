@@ -5,6 +5,7 @@ import org.algorab.ast.*
 import org.algorab.util.FileName
 import org.algorab.util.SourcePosition
 import org.algorab.util.Table
+import org.algorab.util.Table.Key
 import purelogic.*
 
 /**
@@ -59,14 +60,31 @@ case class ResolutionContext(
   def declarePredefType(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalType(name, id))
     .copy(
-      symbols = symbols.withValue(
-        Symbol.Class(
-          id = id,
-          name = name,
-          owner = Some(SymbolId.Root),
-          position = SourcePosition.BuiltIn
+      symbols =
+        val objectId = symbols.next.max(id) + 1
+        symbols.withEntry(
+          id,
+          Symbol.Class(
+            id = id,
+            name = name,
+            owner = Some(SymbolId.Root),
+            memberScope = ScopeId.Invalid,
+            constructor = SymbolId.Invalid,
+            companionObject = symbols.next.max(id) + 1,
+            position = SourcePosition.BuiltIn
+          )
         )
-      )
+        .withEntry(
+          objectId,
+          Symbol.Object(
+            id = objectId,
+            name = name,
+            owner = Some(SymbolId.Root),
+            memberScope = ScopeId.Invalid,
+            companionClass = Some(id),
+            position = SourcePosition.BuiltIn
+          )
+        )
     )
 
   /**
@@ -79,7 +97,8 @@ case class ResolutionContext(
   def declarePredefVariable(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalTerm(name, id, true))
     .copy(
-      symbols = symbols.withValue(
+      symbols = symbols.withEntry(
+        id,
         Symbol.Variable(
           id = id,
           name = name,
@@ -100,7 +119,8 @@ case class ResolutionContext(
   def declarePredefFunction(id: SymbolId, name: Identifier): ResolutionContext = this
     .updateCurrentScope(_.withLocalTerm(name, id, true))
     .copy(
-      symbols = symbols.withValue(
+      symbols = symbols.withEntry(
+        id,
         Symbol.Function(
           id = id,
           name = name,
@@ -154,6 +174,10 @@ object ResolutionContext:
    */
   def getOwner(id: SymbolId): Resolution[Option[SymbolId]] =
     get.symbols(id).owner
+
+  def getOwningClass(id: SymbolId): Resolution[Option[Symbol.Class]] =
+    getOwner(id).map(get.symbols(_)).collect:
+      case clazz: Symbol.Class => clazz
 
   /**
    * The current scope.
@@ -314,7 +338,7 @@ object ResolutionContext:
    * @param symbol the symbol to add to the scope table
    * @return the given symbol
    */
-  def declareSymbol(symbol: Symbol.Valid): Resolution[Symbol.Valid] =
+  def declareSymbol[A <: Symbol](symbol: A): Resolution[A] =
     val context = get
     set(context.copy(symbols = context.symbols.withValue(symbol)))
     symbol
@@ -393,15 +417,12 @@ object ResolutionContext:
    */
   def inNewScope[A](owner: Option[SymbolId])(body: Resolution[A]): Resolution[A] =
     val currentOwner = currentScope.owner
-    update(context =>
-      context.copy(
-        scopePath = context.scopes.next :: context.scopePath,
-        scopes = context.scopes.withValue(ResolutionScope.empty(currentOwner.flatMap(_ => owner)))
-      )
-    )
-    val result = body
-    update(context => context.copy(scopePath = context.scopePath.tail))
-    result
+    val newScope = get.scopes.next
+    update(ctx => ctx.copy(scopes = ctx.scopes.withValue(ResolutionScope.empty(currentOwner.flatMap(_ => owner)))))
+    inScope(newScope)(body)
+
+  def inScope[A](id: ScopeId)(body: Resolution[A]): Resolution[A] =
+    inScopePath(id :: get.scopePath)(body)
 
   /**
    * Evaluate the given body under the given scope path.

@@ -16,7 +16,7 @@ enum Type derives CanEqual:
    *
    * @param symbol the unique id of the referenced class
    */
-  case Class(symbol: SymbolId)
+  case Instance(symbol: SymbolId)
 
   /**
    * The type of a function.
@@ -37,13 +37,13 @@ enum Type derives CanEqual:
 
 object Type:
 
-  val Any: Type = Type.Class(SymbolId.AnyType)
-  val Unit: Type = Type.Class(SymbolId.UnitType)
-  val Boolean: Type = Type.Class(SymbolId.BooleanType)
-  val Int: Type = Type.Class(SymbolId.IntType)
-  val Float: Type = Type.Class(SymbolId.FloatType)
-  val Char: Type = Type.Class(SymbolId.CharType)
-  val String: Type = Type.Class(SymbolId.StringType)
-  val Array: Type = Type.Class(SymbolId.ArrayType)
+  val Any: Type = Type.Instance(SymbolId.AnyType)
+  val Unit: Type = Type.Instance(SymbolId.UnitType)
+  val Boolean: Type = Type.Instance(SymbolId.BooleanType)
+  val Int: Type = Type.Instance(SymbolId.IntType)
+  val Float: Type = Type.Instance(SymbolId.FloatType)
+  val Char: Type = Type.Instance(SymbolId.CharType)
+  val String: Type = Type.Instance(SymbolId.StringType)
+  val Array: Type = Type.Instance(SymbolId.ArrayType)
 
   def ArrayOf(tpe: Type): Type = Type.Apply(Type.Array, List(tpe))

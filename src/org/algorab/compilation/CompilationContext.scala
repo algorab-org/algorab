@@ -8,6 +8,11 @@ import org.algorab.ast.compiled.Function
 import org.algorab.ast.compiled.Instruction
 import org.algorab.util.SourcePosition
 import purelogic.*
+import org.algorab.ast.Symbol
+
+//TODO use symbol table:
+// - owner is package or root => global
+// - own
 
 /**
  * The context used during the compilation phase.
@@ -20,6 +25,7 @@ import purelogic.*
 case class CompilationContext(
     functions: Map[SymbolId, Function],
     globals: Map[SymbolId, SymbolId],
+    members: Map[SymbolId, SymbolId],
     instructions: Seq[Instruction],
     position: InstructionPosition
 )
@@ -40,6 +46,7 @@ object CompilationContext:
       SymbolId.ReadFloatTerm -> SymbolId.Invalid,
       SymbolId.ArrayTerm -> SymbolId.Invalid
     ),
+    members = Map.empty,
     instructions = Seq.empty,
     position = InstructionPosition(0)
   )
@@ -106,6 +113,26 @@ object CompilationContext:
   )
 
   /**
+   * Check if the given definition is a member.
+   *
+   * @param symbol the symbol of the definition to check
+   * @return `true` if the definition is marked as member
+   */
+  def isMember(symbol: SymbolId): Compilation[Boolean] = get.members.contains(symbol)
+
+  /**
+   * Mark a definition as a member.
+   *
+   * @param symbol the symbol of the definition to declare as member
+   */
+  def declareMember(symbol: SymbolId, owner: SymbolId): Compilation[Unit] =
+    update(ctx =>
+    ctx.copy(
+      members = ctx.members.updated(symbol, owner)
+    )
+  )
+
+  /**
    * Emit an [[Instruction.Store]] or an [[Instruction.StoreGlobal]] depending on
    * whether the definition to store into is global or not.
    *
@@ -114,6 +141,9 @@ object CompilationContext:
    */
   def emitStore(symbol: SymbolId, position: SourcePosition): Compilation[Unit] =
     if isGlobal(symbol) then emit(Instruction.StoreGlobal(symbol, position))
+    else if isMember(symbol) then
+      emit(Instruction.Load(SymbolId.ThisTerm, position))
+      emit(Instruction.StoreSelect(symbol, position))
     else emit(Instruction.Store(symbol, position))
 
   /**
@@ -125,4 +155,7 @@ object CompilationContext:
    */
   def emitLoad(symbol: SymbolId, position: SourcePosition): Compilation[Unit] =
     if isGlobal(symbol) then emit(Instruction.LoadGlobal(symbol, position))
+    else if isMember(symbol) then
+      emit(Instruction.Load(SymbolId.ThisTerm, position))
+      emit(Instruction.LoadSelect(symbol, position))
     else emit(Instruction.Load(symbol, position))

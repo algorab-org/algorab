@@ -31,3 +31,5 @@ enum TypePattern:
    * @param text the textual representation of the operator such as "+" or "and"
    */
   case BinaryOperator(left: TypePattern, right: TypePattern, text: String)
+
+  case Instance
