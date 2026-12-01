@@ -128,11 +128,7 @@ object VM:
     case Instruction.ModFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ % _))
     case Instruction.Store(symbol, position)       => RuntimeContext.storeLocal(symbol, RuntimeContext.pop)
     case Instruction.StoreGlobal(symbol, position) => RuntimeContext.storeGlobal(symbol, RuntimeContext.pop)
-    case Instruction.StoreSelect(symbol, position) =>
-      val inst = popInstance(position)
-      val value = RuntimeContext.pop
-      println(s"Store $value inside $inst#$symbol")
-      inst.fields(symbol) = value
+    case Instruction.StoreSelect(symbol, position) => popInstance(position).fields(symbol) = RuntimeContext.pop
     case Instruction.Load(symbol, position)        => RuntimeContext.push(RuntimeContext.loadLocal(symbol))
     case Instruction.LoadGlobal(symbol, position) =>
       val ctx = get
@@ -192,10 +188,8 @@ object VM:
    * @param program the program to execute
    */
   def apply(program: Program): AlgorabProgram[Unit] =
-    println(program.functions.map((id, instrs) => (id, instrs.body.zipWithIndex.map((ins, i) => s"$i: $ins").mkString("\n"))).mkString("\n\n"))
     Runtime(program):
       loadModule(SymbolId.Root, program.modules(SymbolId.Root))
       while RuntimeContext.isRunning do
-        println(s"Instruction ${RuntimeContext.currentFrame.currentFunction} / ${RuntimeContext.currentFrame.position}")
         val instruction = RuntimeContext.nextInstruction
         interpret(instruction)

@@ -371,16 +371,17 @@ object Resolver:
         case resolvedExpr => resolved.Expr.Select(resolvedExpr, member, position)
 
     case raw.Expr.This(position) =>
-      val isInAClass = get
+      val classOpt = get
         .scopePath
         .map(get.scopes.apply)
-        .exists(_.owner.exists(id => get.symbols(id).isInstanceOf[Symbol.Class]))
-      
-      //TODO this c'est maintenant un symbole ou une expression à part (à voir). Note : probablement mieux une expr pour le typage
-      if isInAClass then resolved.Expr.VarCall(SymbolId.ThisTerm, position)
-      else
-        write(ResolutionError.InvalidThis(position))
-        resolved.Expr.Invalid(position)
+        .flatMap(_.owner.filter(get.symbols(_).isInstanceOf[Symbol.Class]))
+        .headOption
+        
+      classOpt match
+        case Some(id) => resolved.Expr.This(id, position)
+        case None =>
+          write(ResolutionError.InvalidThis(position))
+          resolved.Expr.Invalid(position)
 
     case raw.Expr.Apply(expr, args, position) => resolved.Expr.Apply(resolveExpr(expr), args.map(resolveArgument), position)
     case raw.Expr.TypeApply(expr, args, position) => resolved.Expr.TypeApply(

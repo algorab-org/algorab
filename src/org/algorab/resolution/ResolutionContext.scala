@@ -176,7 +176,7 @@ object ResolutionContext:
     get.symbols(id).owner
 
   def getOwningClass(id: SymbolId): Resolution[Option[Symbol.Class]] =
-    get.symbols(id).owner.map(get.symbols(_)).collect:
+    getOwner(id).map(get.symbols(_)).collect:
       case clazz: Symbol.Class => clazz
 
   /**
