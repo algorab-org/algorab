@@ -1,0 +1,12 @@
+class Animal(name: String)
+
+class Dog extends Animal("Gamegie")
+class Cat(name: String) extends Animal(name)
+
+val animal: Animal = Animal("Girafarig")
+val dog: Animal = Dog()
+val cat: Animal = Cat("Shadow")
+
+println(animal.name)
+println(dog.name)
+println(cat.name)

@@ -12,10 +12,10 @@ import org.algorab.ast.raw
 import org.algorab.ast.raw.Import.Selector
 import org.algorab.ast.raw.Param
 import org.algorab.ast.resolved
+import org.algorab.resolution.ResolutionContext.currentScope
 import org.algorab.util.SourcePosition
 import purelogic.*
 import scala.annotation.tailrec
-import org.algorab.resolution.ResolutionContext.currentScope
 
 /**
  * The name resolution phase.
@@ -194,7 +194,7 @@ object Resolver:
     case raw.Definition.Function(name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
       ResolutionContext.declareTerm(Symbol.Function(_, name, None, position)).asInstanceOf[Unit]
-    case raw.Definition.Class(name, _, _, body, position) =>
+    case raw.Definition.Class(name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
 
       val (objectId, objectSymbol) = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
@@ -211,7 +211,7 @@ object Resolver:
       val classId = get.symbols.next
       val classScope = get.scopes.next
       val classConstructor = get.symbols.next + 1
-      ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, objectId, position)).asInstanceOf[Unit]
+      ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, SymbolId.AnyType, objectId, position)).asInstanceOf[Unit]
       ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, position)).asInstanceOf[Unit]
       update(ctx =>
         ctx.copy(
@@ -232,7 +232,7 @@ object Resolver:
     case raw.Definition.Val(name, tpe, expr, mutable, position) =>
       ResolutionContext.initializeLocalTerm(name)
       List(
-          ResolutionContext.assignDeclaration(ResolutionContext.getLocalTerm(name, position))(
+        ResolutionContext.assignDeclaration(ResolutionContext.getLocalTerm(name, position))(
           resolved.Definition.Val(
             ResolutionContext.getLocalTerm(name, position),
             resolveType(tpe, position),
@@ -260,11 +260,34 @@ object Resolver:
         )
       )
     // TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
-    case raw.Definition.Class(name, typeParams, params, definitions, position) =>
+    case raw.Definition.Class(name, typeParams, params, parents, definitions, position) =>
       val id = ResolutionContext.getLocalType(name, position)
       val symbol = get.symbols(id).asInstanceOf[Symbol.Class]
       ResolutionContext.inScope(symbol.memberScope):
         val (resolvedTypeParams, resolvedParams) = resolveParams(typeParams, params)
+
+        val (classParent: resolved.Parent.Class, traitParents) = (
+          parents match
+            case Nil => (resolved.Parent.Class(SymbolId.AnyType, Nil, Nil, position), Nil)
+            case raw.Parent(name, typeArgs, args, parentPosition) :: Nil =>
+              val parentSymbolId = ResolutionContext.getLocalType(name, parentPosition)
+              val parentSymbol = get.symbols(parentSymbolId)
+              update(ctx => ctx.copy(symbols = ctx.symbols.withEntry(id, symbol.copy(classParent = parentSymbolId))))
+              (
+                if parentSymbol.isInstanceOf[Symbol.Class] then resolved.Parent.Class(
+                  symbol = ResolutionContext.getLocalType(name, parentPosition),
+                  typeArgs = typeArgs.map(resolveType(_, parentPosition)),
+                  args = args.map(resolveArgument),
+                  position = parentPosition
+                )
+                else
+                  if parentSymbolId != SymbolId.Invalid then write(ResolutionError.InvalidClassParent(parentSymbol, parentPosition))
+                  resolved.Parent.Class(SymbolId.AnyType, Nil, Nil, parentPosition)
+                ,
+                Nil
+              )
+            case _ => ???
+        ).runtimeChecked //Scala bug : RHS is widened for (resolved.Parent, List[resolved.Parent])
 
         val constructorOutput =
           if resolvedTypeParams.isEmpty then resolved.Type.Ref(id)
@@ -287,15 +310,17 @@ object Resolver:
         )
 
         val companion =
-          if !get.declarations.contains(symbol.companionObject) then Some(
-            ResolutionContext.assignDeclaration(symbol.companionObject)(
-              resolved.Definition.Object(
-                symbol.companionObject,
-                List(constructor),
-                position
+          if !get.declarations.contains(symbol.companionObject) then
+            Some(
+              ResolutionContext.assignDeclaration(symbol.companionObject)(
+                resolved.Definition.Object(
+                  symbol.companionObject,
+                  List(constructor),
+                  position
+                )
               )
             )
-          ) else None
+          else None
 
         declareAllStatements(definitions, false)
 
@@ -305,6 +330,7 @@ object Resolver:
               id,
               resolvedTypeParams,
               resolvedParams,
+              classParent,
               definitions.flatMap(resolveDefinition),
               position
             )
@@ -376,7 +402,7 @@ object Resolver:
         .map(get.scopes.apply)
         .flatMap(_.owner.filter(get.symbols(_).isInstanceOf[Symbol.Class]))
         .headOption
-        
+
       classOpt match
         case Some(id) => resolved.Expr.This(id, position)
         case None =>

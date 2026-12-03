@@ -3,14 +3,7 @@ package org.algorab.parsing
 import io.github.iltotore.pureparser.*
 import org.algorab.AlgorabProgram
 import org.algorab.ast.Identifier
-import org.algorab.ast.raw.Argument
-import org.algorab.ast.raw.Definition
-import org.algorab.ast.raw.Expr
-import org.algorab.ast.raw.Import
-import org.algorab.ast.raw.Param
-import org.algorab.ast.raw.Program
-import org.algorab.ast.raw.Statement
-import org.algorab.ast.raw.Type
+import org.algorab.ast.raw.*
 import org.algorab.util.FileName
 import org.algorab.util.SourcePosition
 import purelogic.*
@@ -291,6 +284,30 @@ object ExprParser:
     )
   )
 
+  val parentParser: AlgorabParser[Token, Parent] = Parent.apply.tupled(
+    AlgorabParser.tokenPosition(
+      Parser.inOrder(
+        identifierParser,
+        Parser.firstOf(
+          Parser.inOrder(
+            AlgorabParser.token[Token.SquareOpen],
+            Parser.separatedBy(typeParser, AlgorabParser.token[Token.Comma]),
+            Parser.commit(AlgorabParser.token[Token.SquareClosed])
+          ),
+          Nil
+        ),
+        Parser.firstOf(
+          Parser.inOrder(
+            AlgorabParser.token[Token.ParenOpen],
+            Parser.separatedBy(argumentParser, AlgorabParser.token[Token.Comma]),
+            Parser.commit(AlgorabParser.token[Token.ParenClosed])
+          ),
+          Nil
+        )
+      )
+    )
+  )
+
   val classDefParser: AlgorabParser[Token, Definition] = Definition.Class.apply.tupled(
     AlgorabParser.tokenPosition(
       Parser.inOrder(
@@ -300,6 +317,13 @@ object ExprParser:
           Parser.firstOf(
             signatureParser,
             (Nil, Nil)
+          ),
+          Parser.firstOf(
+            Parser.inOrder(
+              AlgorabParser.token[Token.Extends],
+              Parser.separatedBy(parentParser, AlgorabParser.token[Token.Comma])
+            ),
+            Nil
           ),
           Parser.firstOf(
             Parser.inOrder(
