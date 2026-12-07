@@ -73,7 +73,6 @@ object resources:
     )
 
     val errors = result.printedErrors
-
     assert(
       consoleOut != null,
       errors.isEmpty,
@@ -124,7 +123,7 @@ object resources:
         test($fileName):
           val codes = readAllResources("/golden/good/" + $fileName)
           val expectedOutput =
-            if $hasOutput then Some(readResource("/golden/good/" + $outputName))
+            if $hasOutput then Some(readResource("/golden/good/" + $outputName).replaceAll("\r\n|\r", "\n"))
             else None
           val input =
             if $hasInput then readResource("/golden/good/" + $inputName)
