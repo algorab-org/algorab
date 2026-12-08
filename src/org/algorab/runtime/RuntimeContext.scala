@@ -1,9 +1,11 @@
 package org.algorab.runtime
 
 import io.github.iltotore.iron.autoRefine
+import org.algorab.ast.FunctionId
 import org.algorab.ast.InstructionPosition
 import org.algorab.ast.SymbolId
 import org.algorab.ast.Value
+import org.algorab.ast.compiled.ClassInfo
 import org.algorab.ast.compiled.Function
 import org.algorab.ast.compiled.Instruction
 import org.algorab.ast.compiled.Module
@@ -11,6 +13,7 @@ import org.algorab.compilation.CompilationContext.currentPosition
 import org.algorab.util.Console
 import org.algorab.util.SourcePosition
 import purelogic.*
+import scala.annotation.tailrec
 
 /**
  * The runtime state of the virtual machine.
@@ -25,7 +28,8 @@ import purelogic.*
 case class RuntimeContext(
     frames: List[RuntimeFrame],
     modules: Map[SymbolId, Module],
-    functions: Map[SymbolId, Function],
+    functions: Map[FunctionId, Function],
+    classes: Map[SymbolId, ClassInfo],
     owners: Map[SymbolId, SymbolId],
     globals: Map[SymbolId, Value],
     initializedModules: Set[SymbolId]
@@ -43,12 +47,14 @@ object RuntimeContext:
    */
   def default(
       modules: Map[SymbolId, Module],
-      functions: Map[SymbolId, Function],
+      functions: Map[FunctionId, Function],
+      classes: Map[SymbolId, ClassInfo],
       owners: Map[SymbolId, SymbolId]
   ): RuntimeContext = RuntimeContext(
     frames = List.empty,
     modules = modules,
     functions = functions,
+    classes = classes,
     owners = owners,
     globals = Map(
       SymbolId.UnitTerm -> Value(()),
@@ -194,7 +200,7 @@ object RuntimeContext:
    * @param function the function to execute
    * @param stack the initial stack of the new frame
    */
-  def pushNewFrame(function: SymbolId, stack: List[Value]): Runtime[Unit] =
+  def pushNewFrame(function: FunctionId, stack: List[Value]): Runtime[Unit] =
     if get.frames.sizeCompare(32) > 0 then throw AssertionError("Max recursion")
     update(frame =>
       frame.copy(
@@ -219,13 +225,22 @@ object RuntimeContext:
    */
   def getModule(id: SymbolId): Runtime[Module] = get.modules(id)
 
+  def getClass(id: SymbolId): Runtime[ClassInfo] = get.classes(id)
+
+  @tailrec
+  def getMethod(classId: SymbolId, methodId: SymbolId): Runtime[FunctionId] =
+    val info = getClass(classId)
+    info.methods.get(methodId) match
+      case Some(method) => method
+      case None         => getMethod(info.parent, methodId)
+
   /**
    * Whether the current function has more instructions to execute.
    */
   def isRunning: Runtime[Boolean] =
     val ctx = get
     val currentFrame = ctx.frames.head
-    currentFrame.currentFunction != SymbolId.Root
+    currentFrame.currentFunction != FunctionId.Root
     || ctx.functions(currentFrame.currentFunction).body.sizeCompare(currentFrame.position.value) > 0
 
   /**

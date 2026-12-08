@@ -1,6 +1,7 @@
 package org.algorab.ast.compiled
 
 import org.algorab.ast.SymbolId
+import org.algorab.ast.FunctionId
 
 /**
  * A compiled program.
@@ -11,6 +12,7 @@ import org.algorab.ast.SymbolId
  */
 case class Program(
     modules: Map[SymbolId, Module],
-    functions: Map[SymbolId, Function],
+    functions: Map[FunctionId, Function],
+    classes: Map[SymbolId, ClassInfo],
     owners: Map[SymbolId, SymbolId]
 )

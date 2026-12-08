@@ -139,13 +139,14 @@ object VM:
         loadModule(moduleId, ctx.modules(moduleId))
 
     case Instruction.LoadSelect(member, position) =>
+      println(s"Load select $member")
       if member == SymbolId.ArraySizeTerm then
         RuntimeContext.push(Value(RuntimeContext.pop.asInstanceOf[Array[?]].size))
       else
         val instance = popInstance(position)
-        instance.fields(member) match
-          case Value.FunctionRef(id) => RuntimeContext.push(Value.MethodRef(id, Value(instance)))
-          case value                 => RuntimeContext.push(value)
+        instance.fields.get(member) match
+          case Some(value) => RuntimeContext.push(value)
+          case None        => RuntimeContext.push(Value.MethodRef(RuntimeContext.getMethod(instance.classId, member), Value(instance)))
 
     case Instruction.Instantiate(id, position) => RuntimeContext.push(Value.Instance(id, mutable.Map.empty))
 
@@ -153,15 +154,15 @@ object VM:
       val function = RuntimeContext.pop
 
       function match
-        case Value.FunctionRef(symbol) => RuntimeContext.pushNewFrame(
-            symbol,
+        case Value.FunctionRef(id) => RuntimeContext.pushNewFrame(
+            id,
             RuntimeContext.popN(paramCount.value)
           )
 
-        case Value.MethodRef(symbol, receiver) => RuntimeContext.pushNewFrame(
-          symbol,
-          RuntimeContext.popN(paramCount.value) :+ receiver
-        )
+        case Value.MethodRef(id, receiver) => RuntimeContext.pushNewFrame(
+            id,
+            RuntimeContext.popN(paramCount.value) :+ receiver
+          )
 
         case Value.BuiltinFunction(f) =>
           RuntimeContext.push(f(RuntimeContext.popN(paramCount.value)))
@@ -188,8 +189,12 @@ object VM:
    * @param program the program to execute
    */
   def apply(program: Program): AlgorabProgram[Unit] =
+    println(
+      program.functions.map((id, fun) => s"Fun $id:\n${fun.body.zipWithIndex.map((instr, i) => s"$i: $instr").mkString("\n")}").mkString("\n\n")
+    )
     Runtime(program):
       loadModule(SymbolId.Root, program.modules(SymbolId.Root))
       while RuntimeContext.isRunning do
+        println(s"Next: ${RuntimeContext.currentFrame.currentFunction}, ${RuntimeContext.currentFrame.position}")
         val instruction = RuntimeContext.nextInstruction
         interpret(instruction)

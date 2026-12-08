@@ -2,6 +2,7 @@ package org.algorab.compilation
 
 import io.github.iltotore.iron.autoRefine
 import org.algorab.AlgorabProgram
+import org.algorab.ast.FunctionId
 import org.algorab.ast.InstructionPosition
 import org.algorab.ast.ParamCount
 import org.algorab.ast.SymbolId
@@ -12,7 +13,9 @@ import org.algorab.ast.compiled.Module
 import org.algorab.ast.compiled.Program as CompiledProgram
 import org.algorab.ast.typed
 import org.algorab.ast.typed.*
+import org.algorab.util.SourcePosition
 import purelogic.State
+import org.algorab.ast.compiled.ClassInfo
 
 /**
  * The compilation phase.
@@ -99,11 +102,9 @@ object Compiler:
       compileAllDeclarations(allStatements)
       allStatements.foreach(compileStatement)
 
-    CompilationContext.addFunction(moduleSymbol, Function(initialization.toArray))
+    val initId = CompilationContext.addFunction(moduleSymbol, Function(initialization.toArray))
 
-    Module(
-      initialization = moduleSymbol
-    )
+    Module(initialization = initId)
 
   /**
    * Compile a statement.
@@ -143,7 +144,21 @@ object Compiler:
 
     case Definition.Object(symbol, definitions, position) =>
       compileDeclaration(Definition.Class(symbol, Nil, definitions, position))
-      compileDeclaration(Definition.Val(symbol, Type.Instance(symbol), Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position), false, position))
+      compileDeclaration(Definition.Val(
+        symbol,
+        Type.Instance(symbol),
+        Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position),
+        false,
+        position
+      ))
+
+  def compileFunctionBody(symbol: SymbolId, params: List[(SymbolId, Type)], body: Expr, position: SourcePosition): Compilation[Function] =
+    val instructions = Compilation.locally:
+      params.reverse.foreach((param, _) => CompilationContext.emit(Instruction.Store(param, position)))
+      compileExpr(body)
+      CompilationContext.emit(Instruction.Return(position))
+
+    Function(instructions.toArray)
 
   /**
    * Compile a definition.
@@ -155,34 +170,51 @@ object Compiler:
       compileExpr(expr)
       CompilationContext.emitStore(symbol, position)
 
-    case Definition.Function(symbol, params, retType, body, position) =>
-      val instructions = Compilation.locally:
-        params.reverse.foreach((param, _) => CompilationContext.emit(Instruction.Store(param, position)))
-        compileExpr(body)
-        CompilationContext.emit(Instruction.Return(position))
-
-      CompilationContext.addFunction(symbol, Function(instructions.toArray))
-      CompilationContext.emit(Instruction.Push(Value.FunctionRef(symbol), position))
+    case Definition.Function(symbol, params, _, body, position) =>
+      val function = compileFunctionBody(symbol, params, body, position)
+      val id = CompilationContext.addFunction(symbol, function)
+      CompilationContext.emit(Instruction.Push(Value.FunctionRef(id), position))
       CompilationContext.emitStore(symbol, position)
 
     case Definition.Class(symbol, params, definitions, position) =>
+      val (methods, otherDefs) = definitions.partitionMap:
+        case method: Definition.Function => Left(method)
+        case otherDef                    => Right(otherDef)
+
       val instructions = Compilation.locally:
         CompilationContext.emit(Instruction.Store(SymbolId.ThisTerm, position))
         params.reverse.foreach((param, _) =>
           CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
           CompilationContext.emit(Instruction.StoreSelect(param, position))
         )
-        definitions.foreach(compileDeclaration)
-        definitions.foreach(compileDefinition)
+
+        otherDefs.foreach(compileDeclaration)
+        otherDefs.foreach(compileDefinition)
 
         CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
         CompilationContext.emit(Instruction.Return(position))
 
-      CompilationContext.addFunction(symbol, Function(instructions.toArray))
+      val constructor = CompilationContext.addFunction(symbol, Function(instructions.toArray))
 
-    case Definition.Object(symbol, definitions, position) => 
+      val compiledMethods = methods
+        .map:
+          case Definition.Function(symbol, params, _, body, position) => (
+            symbol,
+            CompilationContext.addFunction(symbol, compileFunctionBody(symbol, params, body, position))
+          )
+        .toMap
+
+      CompilationContext.addClass(symbol, ClassInfo(SymbolId.AnyType, constructor, compiledMethods))
+
+    case Definition.Object(symbol, definitions, position) =>
       compileDefinition(Definition.Class(symbol, Nil, definitions, position))
-      compileDefinition(Definition.Val(symbol, Type.Instance(symbol), Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position), false, position))
+      compileDefinition(Definition.Val(
+        symbol,
+        Type.Instance(symbol),
+        Expr.Instantiate(symbol, Nil, Type.Instance(symbol), position),
+        false,
+        position
+      ))
 
   /**
    * Compile an expression.
@@ -245,7 +277,7 @@ object Compiler:
     case Expr.Instantiate(classId, args, _, position) =>
       args.foreach(compileExpr)
       CompilationContext.emit(Instruction.Instantiate(classId, position))
-      CompilationContext.emit(Instruction.Push(Value.FunctionRef(classId), position))
+      CompilationContext.emit(Instruction.Push(Value.FunctionRef(CompilationContext.getClass(classId).constructor), position))
       CompilationContext.emit(Instruction.Apply(ParamCount.assume(args.size + 1), position))
     case Expr.Apply(expr, args, _, position) =>
       args.foreach(compileExpr)
@@ -294,6 +326,7 @@ object Compiler:
 
     CompiledProgram(
       modules = modules,
-      functions = context.functions,
+      functions = context.functions.entries,
+      classes = context.classes,
       owners = context.globals
     )
