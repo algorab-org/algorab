@@ -303,7 +303,7 @@ object ExprParser:
           ),
           Parser.firstOf(
             Parser.inOrder(
-              AlgorabParser.token[Token.Is],
+              AlgorabParser.token[Token.With],
               Parser.commit(Parser.inOrder(
                 AlgorabParser.token[Token.Indent],
                 Parser.separatedBy(definitionParser, AlgorabParser.token[Token.Newline]),

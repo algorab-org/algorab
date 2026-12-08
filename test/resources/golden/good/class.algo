@@ -1,4 +1,4 @@
-class Foo is
+class Foo with
   val x: Int = 5
   def y(): String = "a"
 
