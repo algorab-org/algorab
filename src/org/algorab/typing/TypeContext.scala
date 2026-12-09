@@ -9,6 +9,7 @@ import org.algorab.ast.typed.Type
 import org.algorab.resolution.ResolutionScope
 import org.algorab.util.Table
 import purelogic.*
+import scala.annotation.tailrec
 
 /**
  * The context used during the typing phase.
@@ -100,12 +101,19 @@ object TypeContext:
    * @param typeB the expected supertype
    * @return `true` if `typeA <: typeB`
    */
+  @tailrec
   def isSubtype(typeA: Type, typeB: Type): Typing[Boolean] = (typeA, typeB) match
     case (Type.Invalid, _)                                                          => true
     case (_, Type.Invalid)                                                          => true
     case (Type.Nothing, _)                                                          => true
     case (_, Type.Any)                                                              => true
     case (Type.Apply(Type.Array, List(elemA)), Type.Apply(Type.Array, List(elemB))) => isSubtype(elemA, elemB)
+    case (Type.Instance(classA), Type.Instance(classB)) if classA != classB =>
+      if classA == SymbolId.Invalid then false
+      else isSubtype(
+        Type.Instance(getSymbol(classA).asInstanceOf[Symbol.Class].classParent),
+        typeB
+      )
     case _                                                                          => typeA == typeB
 
   /**
