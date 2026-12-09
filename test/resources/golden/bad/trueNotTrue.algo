@@ -1,3 +1,0 @@
-if true != true then
-  println("Hello")
-

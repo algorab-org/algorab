@@ -1,2 +1,0 @@
-if false !=false then
-  println("Hello")
