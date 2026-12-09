@@ -166,4 +166,10 @@ object resources:
 
     val allCases = goodCases ++ badCases
 
-    Block(allCases.map(_.asTerm).toList, '{()}.asTerm).asExprOf[Unit]
+    '{
+      test("good"):
+        ${Block(goodCases.map(_.asTerm).toList, '{()}.asTerm).asExprOf[Unit]}
+
+      test("bad"):
+        ${Block(badCases.map(_.asTerm).toList, '{()}.asTerm).asExprOf[Unit]}   
+    }
