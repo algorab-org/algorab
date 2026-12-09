@@ -64,7 +64,7 @@ object resources:
   def readResourceLines(path: String): Iterable[String] =
     Using.resource(Source.fromInputStream(classOf[resources.type].getResourceAsStream(path)))(_.getLines().toSeq)
 
-  def runGoldenTest(codes: List[(FileName, String)], input: String, expectedOutput: Option[String]): Unit =
+  def runGoodGoldenTest(codes: List[(FileName, String)], input: String, expectedOutput: Option[String]): Unit =
     val (consoleOut, result) = Await.result(
       Future(
         AlgorabProgram.withInput(input)(runProgram(codes*))
@@ -73,13 +73,25 @@ object resources:
     )
 
     val errors = result.printedErrors
-
+    
     assert(
       consoleOut != null,
       errors.isEmpty,
       result.output.isDefined,
       consoleOut.isInstanceOf[Any] && expectedOutput.forall(_ == consoleOut)
     )
+
+  def runBadGoldenTest(codes: List[(FileName, String)], input: String): Unit =
+    val (consoleOut, result) = Await.result(
+      Future(
+        AlgorabProgram.withInput(input)(runProgram(codes*))
+      )(using ExecutionContext.global),
+      3.seconds
+    )
+
+    val errors = result.printedErrors
+    
+    assert(!errors.isEmpty)
 
   /** Transparent inline entry point that triggers [[goldenTestsImpl]] at the call site.
     *
@@ -108,29 +120,50 @@ object resources:
     def isTestCase(path: Path): Boolean =
       (Files.isDirectory(path) && !path.toString.endsWith(".disabled")) || path.toString.endsWith(".algo")
 
-    val cases: List[Expr[Unit]] = listResources(getResourcePath("/golden/good")).filter(isTestCase).map(file =>
-      val fileStr = file.getFileName().toString
-      val fileName = Expr(fileStr)
+    def getSiblingFile(file: Path, fileBase: String, extension: String): Option[String] =
+      val siblingFile = s"$fileBase.$extension"
+      val hasSibling = Files.exists(file.resolveSibling(siblingFile))
+      if hasSibling then Some(siblingFile)
+      else None
+
+    def getTestInfo(file: Path): (String, String, Option[String]) =
+      val fileName = file.getFileName().toString
       val fileBase =
-        if fileStr.endsWith(".algo") then fileStr.substring(0, fileStr.length - 5)
-        else fileStr
-      val outputFile = s"$fileBase.output"
-      val outputName = Expr(outputFile)
-      val hasOutput = Expr(Files.exists(file.resolveSibling(outputFile)))
-      val inputFile = s"$fileBase.input"
-      val inputName = Expr(inputFile)
-      val hasInput = Expr(Files.exists(file.resolveSibling(inputFile)))
+        if fileName.endsWith(".algo") then fileName.substring(0, fileName.length - 5)
+        else fileName
+      (
+        fileName,
+        fileBase,
+        getSiblingFile(file, fileBase, "input")
+      )
+
+    val goodCases: List[Expr[Unit]] = listResources(getResourcePath("/golden/good")).filter(isTestCase).map(file =>
+      val (fileName, fileBase, inputFile) = getTestInfo(file)
+      val outputFile = getSiblingFile(file, fileBase, "output")
+      val fileNameExpr = Expr(fileName)
+      val inputFileExpr = Expr(inputFile)
+      val outputFileExpr = Expr(outputFile)
       '{
-        test($fileName):
-          val codes = readAllResources("/golden/good/" + $fileName)
-          val expectedOutput =
-            if $hasOutput then Some(readResource("/golden/good/" + $outputName))
-            else None
-          val input =
-            if $hasInput then readResource("/golden/good/" + $inputName)
-            else ""
-          runGoldenTest(codes, input, expectedOutput)
+        test($fileNameExpr):
+          val codes = readAllResources("/golden/good/" + $fileNameExpr)
+          val expectedOutput = $outputFileExpr.map(file => readResource("/golden/good/" + file))
+          val input = $inputFileExpr.fold("")(file => readResource("/golden/good/" + file))
+          runGoodGoldenTest(codes, input, expectedOutput)
       }
     )
 
-    Block(cases.map(_.asTerm).toList, '{()}.asTerm).asExprOf[Unit]
+    val badCases: List[Expr[Unit]] = listResources(getResourcePath("/golden/bad")).filter(isTestCase).map(file =>
+      val (fileName, fileBase, inputFile) = getTestInfo(file)
+      val fileNameExpr = Expr(fileName)
+      val inputFileExpr = Expr(inputFile)
+      '{
+        test($fileNameExpr):
+          val codes = readAllResources("/golden/bad/" + $fileNameExpr)
+          val input = $inputFileExpr.fold("")(file => readResource("/golden/bad/" + file))
+          runBadGoldenTest(codes, input)
+      }
+    )
+
+    val allCases = goodCases ++ badCases
+
+    Block(allCases.map(_.asTerm).toList, '{()}.asTerm).asExprOf[Unit]
