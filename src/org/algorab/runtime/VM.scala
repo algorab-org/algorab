@@ -139,7 +139,6 @@ object VM:
         loadModule(moduleId, ctx.modules(moduleId))
 
     case Instruction.LoadSelect(member, position) =>
-      println(s"Load select $member")
       if member == SymbolId.ArraySizeTerm then
         RuntimeContext.push(Value(RuntimeContext.pop.asInstanceOf[Array[?]].size))
       else
@@ -189,12 +188,8 @@ object VM:
    * @param program the program to execute
    */
   def apply(program: Program): AlgorabProgram[Unit] =
-    println(
-      program.functions.map((id, fun) => s"Fun $id:\n${fun.body.zipWithIndex.map((instr, i) => s"$i: $instr").mkString("\n")}").mkString("\n\n")
-    )
     Runtime(program):
       loadModule(SymbolId.Root, program.modules(SymbolId.Root))
       while RuntimeContext.isRunning do
-        println(s"Next: ${RuntimeContext.currentFrame.currentFunction}, ${RuntimeContext.currentFrame.position}")
         val instruction = RuntimeContext.nextInstruction
         interpret(instruction)
