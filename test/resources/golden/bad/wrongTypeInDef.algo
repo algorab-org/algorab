@@ -1,0 +1,13 @@
+def addition1(a: String, b: String): Int = 
+  mut val num1 = a
+  mut val num2 = b
+  return num1+num2
+
+addition1(5,3)
+
+def addition2(a: Int, b: Int): Int = 
+  mut val num1 = a
+  mut val num2 = b
+  return num1+num2
+
+addition2("Hello","World")

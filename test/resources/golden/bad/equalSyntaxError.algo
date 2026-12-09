@@ -1,0 +1,7 @@
+val array1 == Array("a", "b", "c")
+
+val num1 == 10
+
+val array2 === Array("a", "b", "c") // === does not exist
+
+val num1 === 10

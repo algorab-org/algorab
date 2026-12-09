@@ -1,0 +1,3 @@
+val array = Array("a", "b", "c")
+
+println(array(3))
