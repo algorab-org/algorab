@@ -72,6 +72,10 @@ enum ResolutionError extends AlgorabError.Frontend:
 
   case InvalidThis(position: SourcePosition)
 
+  case AssignNotVariable(symbol: Symbol, position: SourcePosition)
+
+  case NotMutable(symbol: Symbol, position: SourcePosition)
+
   override def message: Show[Str] = this match
     case UnknownName(name, _)                         => str"No variable, function or type named $name found. Is it imported?"
     case ForwardDeclaration(symbol, _)                => str"${symbol.name} is used before its declaration. It is declared at ${symbol.position}."
@@ -82,3 +86,5 @@ enum ResolutionError extends AlgorabError.Frontend:
     case NestedFunctionNotImplemented(_)              => "You can only declare functions at the top level of the file."
     case MemberReferenceWithoutThis(member, clazz, _) => str"$member is a member of class $clazz. Use `this.$member` instead."
     case InvalidThis(_)                               => str"${Identifier("this")} can only be used inside a class."
+    case AssignNotVariable(symbol, _)                 => str"${symbol.name} is not a variable"
+    case NotMutable(symbol, _)                           => str"${symbol.name} is not mutable"
