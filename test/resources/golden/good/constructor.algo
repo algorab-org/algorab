@@ -1,4 +1,4 @@
-class Foo(x: Int, x2: String) is
+class Foo(x: Int, x2: String) with
   def y(): String = this.x2
 
 val foo = Foo(5, "a")

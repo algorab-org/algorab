@@ -146,7 +146,7 @@ object resources:
       '{
         test($fileNameExpr):
           val codes = readAllResources("/golden/good/" + $fileNameExpr)
-          val expectedOutput = $outputFileExpr.map(file => readResource("/golden/good/" + file))
+          val expectedOutput = $outputFileExpr.map(file => readResource("/golden/good/" + file).replaceAll("\r\n|\r", "\n"))
           val input = $inputFileExpr.fold("")(file => readResource("/golden/good/" + file))
           runGoodGoldenTest(codes, input, expectedOutput)
       }
