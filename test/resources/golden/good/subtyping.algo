@@ -1,7 +1,7 @@
 class Animal(name: String)
 
 class Dog extends Animal("Gamegie")
-class Cat(name: String) extends Animal(name)
+class Cat(name: String) extends Animal(this.name)
 
 val animal: Animal = Animal("Girafarig")
 val dog: Animal = Dog()
