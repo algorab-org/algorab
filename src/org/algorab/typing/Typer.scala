@@ -257,12 +257,16 @@ object Typer:
       typed.Param.Varargs(symbol, resolveType(tpe), position)
 
   def typeClassParent(parent: resolved.Parent.Class): Typing[typed.Parent.Class] =
-    val args = desugarArguments(
+    val typedArgs = typeApply(
       expr = resolved.Expr.VarCall(TypeContext.getSymbol(parent.symbol).asInstanceOf[Symbol.Class].constructor, parent.position),
       args = parent.args,
-      position = parent.position
-    )
-    typed.Parent.Class(parent.symbol, Nil, parent.position)
+      expected = None,
+      position = position
+    ) match
+      case typed.Expr.Apply(_, args, _, _) => args
+      case typed.Expr.Invalid(_, _)        => Nil
+    
+    typed.Parent.Class(parent.symbol, typedArgs, parent.position)
 
   def resolveDefinitionType(symbol: SymbolId): Typing[typed.Type] =
     if TypeContext.isTyped(symbol) then TypeContext.getType(symbol)
@@ -391,7 +395,7 @@ object Typer:
       args: List[resolved.Argument],
       expected: Option[typed.Type],
       position: SourcePosition
-  ): Typing[typed.Expr] =
+  ): Typing[typed.Expr.Apply | typed.Expr.Invalid] =
     val argExprs = desugarArguments(expr, args, position)
     val typedExpr = typeExpr(expr)
     typedExpr.tpe match

@@ -177,7 +177,6 @@ object Compiler:
       CompilationContext.emitStore(symbol, position)
 
     case Definition.Class(symbol, params, classParent, definitions, position) =>
-      println(s"Class $definition")
       val (methods, otherDefs) = definitions.partitionMap:
         case method: Definition.Function => Left(method)
         case otherDef                    => Right(otherDef)
