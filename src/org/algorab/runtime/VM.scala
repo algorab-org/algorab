@@ -84,6 +84,15 @@ object VM:
   inline def binaryOpFloat(inline position: SourcePosition, inline op: (Double, Double) => Value.Raw): Runtime[Value] =
     binaryOp(popFloat(position), popFloat(position), op)
 
+  inline def divOpInt(inline position: SourcePosition, inline op: (Int, Int) => Value.Raw): Runtime[Value] =
+    val right = popInt(position)
+    if right == 0 then fail(RuntimeError.DivisionByZero(position))
+    else binaryOp(right, popInt(position), op)
+
+  inline def divOpFloat(inline position: SourcePosition, inline op: (Double, Double) => Value.Raw): Runtime[Value] =
+    val right = popFloat(position)
+    if right == 0 then fail(RuntimeError.DivisionByZero(position))
+    else binaryOp(right, popFloat(position), op)
   /**
    * Load a module and its dependencies.
    *
@@ -112,9 +121,9 @@ object VM:
     case Instruction.AddInt(position)              => RuntimeContext.push(binaryOpInt(position, _ + _))
     case Instruction.SubInt(position)              => RuntimeContext.push(binaryOpInt(position, _ - _))
     case Instruction.MulInt(position)              => RuntimeContext.push(binaryOpInt(position, _ * _))
-    case Instruction.DivInt(position)              => RuntimeContext.push(binaryOpInt(position, (left, right) => left.toDouble / right))
-    case Instruction.IntDivInt(position)           => RuntimeContext.push(binaryOpInt(position, _ / _))
-    case Instruction.ModInt(position)              => RuntimeContext.push(binaryOpInt(position, _ % _))
+    case Instruction.DivInt(position)              => RuntimeContext.push(divOpInt(position, (left, right) => left.toDouble / right))
+    case Instruction.IntDivInt(position)           => RuntimeContext.push(divOpInt(position, _ / _))
+    case Instruction.ModInt(position)              => RuntimeContext.push(divOpInt(position, _ % _))
     case Instruction.LessFloat(position)           => RuntimeContext.push(binaryOpFloat(position, _ < _))
     case Instruction.LessEqualFloat(position)      => RuntimeContext.push(binaryOpFloat(position, _ <= _))
     case Instruction.GreaterFloat(position)        => RuntimeContext.push(binaryOpFloat(position, _ > _))
@@ -123,9 +132,9 @@ object VM:
     case Instruction.AddFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ + _))
     case Instruction.SubFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ - _))
     case Instruction.MulFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ * _))
-    case Instruction.DivFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ / _))
-    case Instruction.IntDivFloat(position)         => RuntimeContext.push(binaryOpFloat(position, (left, right) => left.toInt / right.toInt))
-    case Instruction.ModFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ % _))
+    case Instruction.DivFloat(position)            => RuntimeContext.push(divOpFloat(position, _ / _))
+    case Instruction.IntDivFloat(position)         => RuntimeContext.push(divOpFloat(position, (left, right) => left.toInt / right.toInt))
+    case Instruction.ModFloat(position)            => RuntimeContext.push(divOpFloat(position, _ % _))
     case Instruction.Store(symbol, position)       => RuntimeContext.storeLocal(symbol, RuntimeContext.pop)
     case Instruction.StoreGlobal(symbol, position) => RuntimeContext.storeGlobal(symbol, RuntimeContext.pop)
     case Instruction.StoreSelect(symbol, position) => popInstance(position).fields(symbol) = RuntimeContext.pop
