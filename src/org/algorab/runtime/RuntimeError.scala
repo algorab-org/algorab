@@ -36,6 +36,7 @@ enum RuntimeError extends AlgorabError:
 
   case IndexOutOfBound(size: Int, index: Int, position: SourcePosition)
 
+  case DivisionByZero(position: SourcePosition)
   /**
    * The source position where the error occurred.
    */
@@ -58,6 +59,8 @@ enum RuntimeError extends AlgorabError:
          |
          |Size: $size
          |Index: $index""".stripMargin
+
+    case DivisionByZero(_) => "Division by zero."
 
   override def show: Show[Str] = message
 

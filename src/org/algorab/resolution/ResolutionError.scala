@@ -87,4 +87,4 @@ enum ResolutionError extends AlgorabError.Frontend:
     case MemberReferenceWithoutThis(member, clazz, _) => str"$member is a member of class $clazz. Use `this.$member` instead."
     case InvalidThis(_)                               => str"${Identifier("this")} can only be used inside a class."
     case AssignNotVariable(symbol, _)                 => str"${symbol.name} is not a variable"
-    case NotMutable(symbol, _)                           => str"${symbol.name} is not mutable"
+    case NotMutable(symbol, _)                        => str"${symbol.name} is not mutable"

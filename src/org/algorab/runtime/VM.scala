@@ -112,8 +112,14 @@ object VM:
     case Instruction.AddInt(position)              => RuntimeContext.push(binaryOpInt(position, _ + _))
     case Instruction.SubInt(position)              => RuntimeContext.push(binaryOpInt(position, _ - _))
     case Instruction.MulInt(position)              => RuntimeContext.push(binaryOpInt(position, _ * _))
-    case Instruction.DivInt(position)              => RuntimeContext.push(binaryOpInt(position, (left, right) => left.toDouble / right))
-    case Instruction.IntDivInt(position)           => RuntimeContext.push(binaryOpInt(position, _ / _))
+    case Instruction.DivInt(position)              => RuntimeContext.push(binaryOpInt(position, (left, right) =>
+      if right == 0 then fail(RuntimeError.DivisionByZero(position))
+      else left.toDouble / right
+    ))
+    case Instruction.IntDivInt(position)           => RuntimeContext.push(binaryOpInt(position, (left, right) =>
+      if right == 0 then fail(RuntimeError.DivisionByZero(position))
+      else left / right  
+    ))
     case Instruction.ModInt(position)              => RuntimeContext.push(binaryOpInt(position, _ % _))
     case Instruction.LessFloat(position)           => RuntimeContext.push(binaryOpFloat(position, _ < _))
     case Instruction.LessEqualFloat(position)      => RuntimeContext.push(binaryOpFloat(position, _ <= _))
@@ -123,8 +129,14 @@ object VM:
     case Instruction.AddFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ + _))
     case Instruction.SubFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ - _))
     case Instruction.MulFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ * _))
-    case Instruction.DivFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ / _))
-    case Instruction.IntDivFloat(position)         => RuntimeContext.push(binaryOpFloat(position, (left, right) => left.toInt / right.toInt))
+    case Instruction.DivFloat(position)            => RuntimeContext.push(binaryOpFloat(position, (left, right) =>
+      if right == 0 then fail(RuntimeError.DivisionByZero(position))
+      else left / right    
+    ))
+    case Instruction.IntDivFloat(position)         => RuntimeContext.push(binaryOpFloat(position, (left, right) => 
+      if right == 0 then fail(RuntimeError.DivisionByZero(position))
+      else left.toInt / right.toInt
+    ))
     case Instruction.ModFloat(position)            => RuntimeContext.push(binaryOpFloat(position, _ % _))
     case Instruction.Store(symbol, position)       => RuntimeContext.storeLocal(symbol, RuntimeContext.pop)
     case Instruction.StoreGlobal(symbol, position) => RuntimeContext.storeGlobal(symbol, RuntimeContext.pop)
