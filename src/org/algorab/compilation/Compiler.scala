@@ -139,11 +139,11 @@ object Compiler:
       CompilationContext.emit(Instruction.Push(Value(null), position))
       CompilationContext.emitStore(symbol, position)
 
-    case Definition.Class(symbol, _, definitions, position) =>
+    case Definition.Class(symbol, _, _, definitions, position) =>
       definitions.foreach(member => CompilationContext.declareMember(member.symbol, symbol))
 
     case Definition.Object(symbol, definitions, position) =>
-      compileDeclaration(Definition.Class(symbol, Nil, definitions, position))
+      compileDeclaration(Definition.Class(symbol, Nil, Parent.Class(SymbolId.AnyType, Nil, position), definitions, position))
       compileDeclaration(Definition.Val(
         symbol,
         Type.Instance(symbol),
@@ -176,7 +176,8 @@ object Compiler:
       CompilationContext.emit(Instruction.Push(Value.FunctionRef(id), position))
       CompilationContext.emitStore(symbol, position)
 
-    case Definition.Class(symbol, params, definitions, position) =>
+    case Definition.Class(symbol, params, classParent, definitions, position) =>
+      println(s"Class $definition")
       val (methods, otherDefs) = definitions.partitionMap:
         case method: Definition.Function => Left(method)
         case otherDef                    => Right(otherDef)
@@ -187,6 +188,12 @@ object Compiler:
           CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
           CompilationContext.emit(Instruction.StoreSelect(param, position))
         )
+
+        if classParent.symbol != SymbolId.Invalid && classParent.symbol != SymbolId.AnyType then
+          classParent.args.foreach(compileExpr)
+          CompilationContext.emit(Instruction.Load(SymbolId.ThisTerm, position))
+          CompilationContext.emit(Instruction.Push(Value.FunctionRef(CompilationContext.getClass(classParent.symbol).constructor), position))
+          CompilationContext.emit(Instruction.Apply(ParamCount.assume(classParent.args.size + 1), position))
 
         otherDefs.foreach(compileDeclaration)
         otherDefs.foreach(compileDefinition)
@@ -207,7 +214,7 @@ object Compiler:
       CompilationContext.addClass(symbol, ClassInfo(SymbolId.AnyType, constructor, compiledMethods))
 
     case Definition.Object(symbol, definitions, position) =>
-      compileDefinition(Definition.Class(symbol, Nil, definitions, position))
+      compileDefinition(Definition.Class(symbol, Nil, Parent.Class(SymbolId.AnyType, Nil, position), definitions, position))
       compileDefinition(Definition.Val(
         symbol,
         Type.Instance(symbol),

@@ -256,6 +256,14 @@ object Typer:
     case resolved.Param.Varargs(symbol, tpe, position) =>
       typed.Param.Varargs(symbol, resolveType(tpe), position)
 
+  def typeClassParent(parent: resolved.Parent.Class): Typing[typed.Parent.Class] =
+    val args = desugarArguments(
+      expr = resolved.Expr.VarCall(TypeContext.getSymbol(parent.symbol).asInstanceOf[Symbol.Class].constructor, parent.position),
+      args = parent.args,
+      position = parent.position
+    )
+    typed.Parent.Class(parent.symbol, Nil, parent.position)
+
   def resolveDefinitionType(symbol: SymbolId): Typing[typed.Type] =
     if TypeContext.isTyped(symbol) then TypeContext.getType(symbol)
     else
@@ -317,19 +325,20 @@ object Typer:
 
       case resolved.Definition.Class(symbol, typeParams, params, classParent, definitions, position) =>
         if resolvedType == typed.Type.Invalid then
-          typed.Definition.Class(symbol, Nil, Nil, position)
+          typed.Definition.Class(symbol, Nil, typeClassParent(classParent), Nil, position)
         else
           val typedParams = params.map(typeParam(_).usageType)
           typed.Definition.Class(
             symbol,
             params.map(_.symbol).zip(typedParams),
+            typeClassParent(classParent),
             definitions.map(typeDefinition),
             position
           )
 
       case resolved.Definition.Object(symbol, definitions, position) =>
         if resolvedType == typed.Type.Invalid then
-          typed.Definition.Class(symbol, Nil, Nil, position)
+          typed.Definition.Object(symbol, Nil, position)
         else
           typed.Definition.Object(
             symbol,

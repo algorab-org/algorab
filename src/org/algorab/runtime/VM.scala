@@ -189,7 +189,9 @@ object VM:
    */
   def apply(program: Program): AlgorabProgram[Unit] =
     Runtime(program):
+      // println(program.functions.map((fid, f) => s"Function $fid:\n${f.body.zipWithIndex.map((instr, i) => s"$i: $instr").mkString("\n")}").mkString("\n\n"))
       loadModule(SymbolId.Root, program.modules(SymbolId.Root))
       while RuntimeContext.isRunning do
+        // println(s"Next: ${RuntimeContext.currentFrame.currentFunction}, ${RuntimeContext.currentFrame.position}")
         val instruction = RuntimeContext.nextInstruction
         interpret(instruction)

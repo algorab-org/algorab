@@ -13,7 +13,7 @@ trait ASTVisitor:
   def visitDefinition(definition: Definition): Definition = definition match
     case Definition.Val(symbol, tpe, expr, mutable, position)         => Definition.Val(symbol, tpe, visitExpr(expr), mutable, position)
     case Definition.Function(symbol, params, retType, body, position) => Definition.Function(symbol, params, retType, visitExpr(body), position)
-    case Definition.Class(symbol, params, definitions, position)      => Definition.Class(symbol, params, definitions.map(visitDefinition), position)
+    case Definition.Class(symbol, params, classParent, definitions, position)      => Definition.Class(symbol, params, classParent, definitions.map(visitDefinition), position)
     case Definition.Object(symbol, definitions, position)             => Definition.Object(symbol, definitions.map(visitDefinition), position)
 
   def visitExpr(expr: Expr): Expr = expr match
