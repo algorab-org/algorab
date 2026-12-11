@@ -331,8 +331,10 @@ object TokenLexer:
         previousPosition = SourcePosition.Point(line, column)
       )
 
+    val lastTokenPosition = tokens.lastOption.fold(SourcePosition.Point(0, 0))(_.position.end)
+
     finalState.output ++ finalState.stack.init.collect:
-      case LayoutContext.Layout(column) => Token.DeIndent(SourcePosition.at(read[FileInfo].name, read[FileInfo].lineSpans.length, 0))
+      case LayoutContext.Layout(column) => Token.DeIndent(SourcePosition.at(read[FileInfo].name, lastTokenPosition.line, lastTokenPosition.column))
 
   /**
    * Parse a token list from a textual source code.
