@@ -35,6 +35,9 @@ object InheritancePhase:
             val overridedSymbol = InheritanceContext.getSymbol(symbol)
             //TODO check overriding symbol signature
 
+            if !InheritanceContext.isSubtype(InheritanceContext.getType(symbol), InheritanceContext.getType(overrided)) then
+              ???
+
             Definition.Function(overrided, params, retType, body, position)
           case _ => super.visitDefinition(definition)
         
