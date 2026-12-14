@@ -8,6 +8,11 @@ import org.algorab.util.SourcePosition
 sealed trait Symbol derives CanEqual:
 
   /**
+    * The id of this symbol.
+    */
+  def id: SymbolId
+
+  /**
    * The namespace owner of this symbol.
    */
   def owner: Option[SymbolId]
@@ -159,6 +164,7 @@ object Symbol:
    * @param memberScope the scope containing this symbol's members
    */
   case object Root extends Namespace:
+    override def id: SymbolId = SymbolId.Root
     override def name: Identifier = Identifier("root")
     override def owner: Option[SymbolId] = None
     override def memberScope: ScopeId = ScopeId.Root
@@ -168,6 +174,7 @@ object Symbol:
    * An invalid symbol.
    */
   case object Invalid extends Symbol:
+    override def id: SymbolId = SymbolId.Invalid
     override def owner: Option[SymbolId] = None
 
     override def name: Identifier = Identifier.assume("<invalid>")
