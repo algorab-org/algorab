@@ -210,7 +210,7 @@ object Compiler:
           )
         .toMap
 
-      CompilationContext.addClass(symbol, ClassInfo(SymbolId.AnyType, constructor, compiledMethods))
+      CompilationContext.addClass(symbol, ClassInfo(classParent.symbol, constructor, compiledMethods))
 
     case Definition.Object(symbol, definitions, position) =>
       compileDefinition(Definition.Class(symbol, Nil, Parent.Class(SymbolId.AnyType, Nil, position), definitions, position))

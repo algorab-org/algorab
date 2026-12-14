@@ -287,7 +287,7 @@ object Resolver:
                 Nil
               )
             case _ => ???
-        ).runtimeChecked //Scala bug : RHS is widened for (resolved.Parent, List[resolved.Parent])
+        ).runtimeChecked //Scala bug : RHS is widened to (resolved.Parent, List[resolved.Parent])
 
         val constructorOutput =
           if resolvedTypeParams.isEmpty then resolved.Type.Ref(id)
