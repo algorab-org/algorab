@@ -1,21 +1,40 @@
 package org.algorab.ast.typed
 
+/**  
+* A visitor for the typed AST.
+*/
 trait ASTVisitor:
 
+  /**
+   * Visit a program.
+   * @param program the program to visit
+   */
   def visitProgram(program: Program): Program = program match
     case Program.Script(statements) => Program.Script(statements.map(visitStatement))
     case Program.Module(owner, definitions) => Program.Module(owner, definitions.map(visitDefinition))
   
+  /**
+   * Visit a statement.
+   * @param statement the statement to visit
+   */
   def visitStatement(statement: Statement): Statement = statement match
     case definition: Definition => visitDefinition(definition)
     case expr: Expr             => visitExpr(expr)
 
+  /**
+   * Visit a definition.
+   * @param definition the definition to visit
+   */
   def visitDefinition(definition: Definition): Definition = definition match
     case Definition.Val(symbol, tpe, expr, mutable, position)         => Definition.Val(symbol, tpe, visitExpr(expr), mutable, position)
     case Definition.Function(symbol, params, retType, body, position) => Definition.Function(symbol, params, retType, visitExpr(body), position)
     case Definition.Class(symbol, params, definitions, position)      => Definition.Class(symbol, params, definitions.map(visitDefinition), position)
     case Definition.Object(symbol, definitions, position)             => Definition.Object(symbol, definitions.map(visitDefinition), position)
 
+  /**
+   * Visit a Expr.
+   * @param expr the Expr to visit
+   */
   def visitExpr(expr: Expr): Expr = expr match
     case Expr.LBool(value, tpe, position)               => Expr.LBool(value, tpe, position)
     case Expr.LInt(value, tpe, position)                => Expr.LInt(value, tpe, position)

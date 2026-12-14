@@ -218,6 +218,12 @@ enum Instruction:
    */
   case StoreGlobal(symbol: SymbolId, position: SourcePosition)
 
+   /**
+   * Store a value in a selected variable.
+   *
+   * @param symbol the unique id of the variable
+   * @param position the source position of this instruction
+   */
   case StoreSelect(symbol: SymbolId, position: SourcePosition)
 
   /**
@@ -236,6 +242,12 @@ enum Instruction:
    */
   case LoadGlobal(symbol: SymbolId, position: SourcePosition)
 
+  /**
+   * Load a value from a selected variable.
+   *
+   * @param symbol the unique id of the variable
+   * @param position the source position of this instruction
+   */
   case LoadSelect(member: SymbolId, position: SourcePosition)
 
   /**

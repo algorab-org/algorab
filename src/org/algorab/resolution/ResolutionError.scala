@@ -70,10 +70,27 @@ enum ResolutionError extends AlgorabError.Frontend:
 
   case MemberReferenceWithoutThis(member: Identifier, clazz: Identifier, position: SourcePosition)
 
+  /**
+   * The `this` keyword is used outside of a class.
+   *
+   * @param position the source position where the error occurred
+   */
   case InvalidThis(position: SourcePosition)
 
+  /**
+   * The symbol was used as a variable while not being a variable.
+   *
+   * @param symbol the symbol unexpectedly used as a variable
+   * @param position the source position where the error occurred
+   */
   case AssignNotVariable(symbol: Symbol, position: SourcePosition)
 
+  /**
+   * The symbol was changed like a mutable while not being mutable.
+   *
+   * @param symbol the symbol unexpectedly changed like a mutable
+   * @param position the source position where the error occurred
+   */
   case NotMutable(symbol: Symbol, position: SourcePosition)
 
   override def message: Show[Str] = this match

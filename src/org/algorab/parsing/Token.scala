@@ -96,8 +96,18 @@ enum Token derives CanEqual:
    */
   case ParenClosed(position: SourcePosition)
 
+   /**
+   * The `[` symbol.
+   *
+   * @param position the source position of this token
+   */
   case SquareOpen(position: SourcePosition)
 
+   /**
+   * The `]` symbol.
+   *
+   * @param position the source position of this token
+   */
   case SquareClosed(position: SourcePosition)
 
   /**
