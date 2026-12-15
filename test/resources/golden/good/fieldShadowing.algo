@@ -1,0 +1,14 @@
+-- Surprisingly works like this in Java.
+-- Perhaps this should be reworked later
+
+class Animal with
+  val x = 2
+
+class Dog extends Animal with
+  val x = 5
+
+val dog: Dog = Dog()
+val animal: Animal = dog
+
+println(dog.x)
+println(animal.x)

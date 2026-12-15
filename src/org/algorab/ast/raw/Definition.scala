@@ -39,10 +39,11 @@ enum Definition:
    * @param name the class's name
    * @param typeParams the constructor's type parameters
    * @param params the constructor's parameters
+   * @param parents the parents this class extends
    * @param definitions the class's members
    * @param position the source position of this definition
    */
-  case Class(name: Identifier, typeParams: List[Identifier], params: List[Param], definitions: List[Definition], position: SourcePosition)
+  case Class(name: Identifier, typeParams: List[Identifier], params: List[Param], parents: List[Parent], definitions: List[Definition], position: SourcePosition)
 
   /**
    * The source position of this definition.

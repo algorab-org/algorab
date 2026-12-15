@@ -8,6 +8,11 @@ import org.algorab.util.SourcePosition
 sealed trait Symbol derives CanEqual:
 
   /**
+    * The id of this symbol.
+    */
+  def id: SymbolId
+
+  /**
    * The namespace owner of this symbol.
    */
   def owner: Option[SymbolId]
@@ -38,8 +43,8 @@ object Symbol:
     def withOwner(owner: SymbolId): Symbol.Valid = this match
       case Variable(id, name, _, mutable, position) => Variable(id, name, Some(owner), mutable, position)
       case Function(id, name, _, position)          => Function(id, name, Some(owner), position)
-      case Class(id, name, _, memberScope, constructor, companionObject, position) =>
-        Class(id, name, Some(owner), memberScope, constructor, companionObject, position)
+      case Class(id, name, _, memberScope, constructor, classParent, companionObject, position) =>
+        Class(id, name, Some(owner), memberScope, constructor, classParent, companionObject, position)
       case Object(id, name, _, memberScope, companionClass, position) => Object(id, name, Some(owner), memberScope, companionClass, position)
       case TypeAlias(id, name, _, position)                           => TypeAlias(id, name, Some(owner), position)
       case _                                                          => throw AssertionError(s"withOwner with $this")
@@ -102,6 +107,7 @@ object Symbol:
       owner: Option[SymbolId],
       memberScope: ScopeId,
       constructor: SymbolId,
+      classParent: SymbolId,
       companionObject: SymbolId,
       position: SourcePosition
   ) extends Valid
@@ -158,6 +164,7 @@ object Symbol:
    * @param memberScope the scope containing this symbol's members
    */
   case object Root extends Namespace:
+    override def id: SymbolId = SymbolId.Root
     override def name: Identifier = Identifier("root")
     override def owner: Option[SymbolId] = None
     override def memberScope: ScopeId = ScopeId.Root
@@ -167,6 +174,7 @@ object Symbol:
    * An invalid symbol.
    */
   case object Invalid extends Symbol:
+    override def id: SymbolId = SymbolId.Invalid
     override def owner: Option[SymbolId] = None
 
     override def name: Identifier = Identifier.assume("<invalid>")

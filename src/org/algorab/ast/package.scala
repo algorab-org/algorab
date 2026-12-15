@@ -34,6 +34,7 @@ object SymbolId extends RefinedType[Int, GreaterEqual[-2]]:
      */
     def max(y: SymbolId): SymbolId = SymbolId.assume(math.max(x.value, y.value))
 
+  given CanEqual[SymbolId, SymbolId] = CanEqual.derived
   given Table.Key[SymbolId] = Table.Key.refined
 
   val ThisTerm: SymbolId = SymbolId(-2)
@@ -56,8 +57,6 @@ object SymbolId extends RefinedType[Int, GreaterEqual[-2]]:
   val ReadFloatTerm: SymbolId = SymbolId(13)
   val ArrayTerm: SymbolId = SymbolId(14)
   val ArraySizeTerm: SymbolId = SymbolId(15)
-
-  given CanEqual[SymbolId, SymbolId] = CanEqual.derived
 
 /**
  * An unique scope identifier.
@@ -103,3 +102,13 @@ object InstructionPosition extends RefinedType[Int, Positive0]:
 
 type ParamCount = ParamCount.T
 object ParamCount extends RefinedType[Int, Positive0]
+
+type FunctionId = FunctionId.T
+object FunctionId extends RefinedType[Int, Positive0]:
+
+  // inline def fromSymbol(id: SymbolId): FunctionId = FunctionId.applyUnsafe(id.value)
+
+  given CanEqual[FunctionId, FunctionId] = CanEqual.derived
+  given Table.Key[FunctionId] = Table.Key.refined
+
+  val Root: FunctionId = FunctionId(0)

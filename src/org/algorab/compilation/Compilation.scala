@@ -46,5 +46,6 @@ object Compilation:
       program
       get
 
-    update(ctx => ctx.copy(functions = context.functions, globals = context.globals))
+    update(ctx => context.copy(instructions = ctx.instructions, position = ctx.position))
+
     (context.instructions, context.position)

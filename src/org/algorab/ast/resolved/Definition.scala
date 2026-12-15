@@ -40,7 +40,7 @@ enum Definition:
    * @param definitions the class's members
    * @param position the source position of this definition
    */
-  case Class(symbol: SymbolId, typeParams: List[SymbolId], params: List[Param], definitions: List[Definition], position: SourcePosition)
+  case Class(symbol: SymbolId, typeParams: List[SymbolId], params: List[Param], classParent: Parent.Class, definitions: List[Definition], position: SourcePosition)
 
   case Object(symbol: SymbolId, definitions: List[Definition], position: SourcePosition)
 

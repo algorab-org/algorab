@@ -1,0 +1,10 @@
+class A
+class B extends A
+
+-- A function is contravariant on its parameters and covariant on the return type
+
+class Foo with
+  def foo(value: A): B = B()
+
+class Bar extends Foo with
+  def foo(value: B): A = value
