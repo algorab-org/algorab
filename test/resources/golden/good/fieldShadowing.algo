@@ -1,10 +1,10 @@
 -- Surprisingly works like this in Java.
 -- Perhaps this should be reworked later
 
-class Animal is
+class Animal with
   val x = 2
 
-class Dog extends Animal is
+class Dog extends Animal with
   val x = 5
 
 val dog: Dog = Dog()

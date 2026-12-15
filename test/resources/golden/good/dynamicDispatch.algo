@@ -1,9 +1,9 @@
-class Animal is
+class Animal with
   def cry(): String = "Rrr!"
 
 class Dog extends Animal
 
-class VGE extends Animal is
+class VGE extends Animal with
   def cry(): String = "Au revoir."
 
 val dog: Animal = Dog()
