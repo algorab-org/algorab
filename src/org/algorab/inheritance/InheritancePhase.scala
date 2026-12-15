@@ -9,6 +9,8 @@ import org.algorab.ast.ScopeId
 import org.algorab.ast.SymbolId
 import org.algorab.ast.typed.Program
 import org.algorab.AlgorabProgram
+import org.algorab.ast.typed.Type
+import purelogic.write
 
 object InheritancePhase:
 
@@ -26,17 +28,27 @@ object InheritancePhase:
 
             overrided <- InheritanceContext.findParentDefinition(ownerId, symbol)
           yield
-            overrided
+            (ownerId, overrided)
 
         overridedOpt match
-          case Some(overrided) =>
+          case Some(ownerId, overrided) =>
             InheritanceContext.declareOverride(symbol, overrided)
 
             val overridedSymbol = InheritanceContext.getSymbol(symbol)
             //TODO check overriding symbol signature
 
+            val signature = InheritanceContext.getType(symbol)
+            val overridedSignature = InheritanceContext.getType(overrided)
+
             if !InheritanceContext.isSubtype(InheritanceContext.getType(symbol), InheritanceContext.getType(overrided)) then
-              ???
+              write(InheritanceError.ParentSignatureMismatch(
+                name = overridedSymbol.name,
+                owningClass = ownerId,
+                parentClass = overridedSymbol.owner.get,
+                signature = signature,
+                parentSignature = overridedSignature,
+                position
+              ))
 
             Definition.Function(overrided, params, retType, body, position)
           case _ => super.visitDefinition(definition)
@@ -48,5 +60,9 @@ object InheritancePhase:
         super.visitExpr(Expr.Select(expr, InheritanceContext.getOverrided(member), tpe, position))
       case _ => super.visitExpr(expr)
 
-  def apply(symbols: Map[SymbolId, Symbol], scopes: Map[ScopeId, ResolutionScope])(programs: Seq[Program]): AlgorabProgram[Seq[Program]] =
-    Inheritance(symbols, scopes)(programs.map(visitor.visitProgram))
+  def apply(
+    symbols: Map[SymbolId, Symbol],
+    scopes: Map[ScopeId, ResolutionScope],
+    types: Map[SymbolId, Type]
+  )(programs: Seq[Program]): AlgorabProgram[Seq[Program]] =
+    Inheritance(symbols, scopes, types)(programs.map(visitor.visitProgram))

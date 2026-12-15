@@ -633,5 +633,5 @@ object Typer:
       symbols: Table[SymbolId, Symbol],
       scopes: Table[ScopeId, ResolutionScope],
       declarations: Map[SymbolId, resolved.Definition]
-  )(programs: Seq[resolved.Program]): AlgorabProgram[(Table[SymbolId, Symbol], Seq[typed.Program])] =
+  )(programs: Seq[resolved.Program]): AlgorabProgram[(TypeContext, Seq[typed.Program])] =
     Typing(symbols, scopes, declarations)(programs.map(typeProgram))

@@ -25,6 +25,5 @@ object Typing:
    * @return an [[AlgorabProgram]] describing the same computation, with phase-specific effects evaluated
    */
   def apply[A](symbols: Table[SymbolId, Symbol], scopes: Table[ScopeId, ResolutionScope], declarations: Map[SymbolId, Definition])
-    (program: Typing[A]): AlgorabProgram[(Table[SymbolId, Symbol], A)] =
-    val (ctx, result) = State(TypeContext.default(symbols, scopes, declarations))(program)
-    (ctx.symbols, result)
+    (program: Typing[A]): AlgorabProgram[(TypeContext, A)] =
+      State(TypeContext.default(symbols, scopes, declarations))(program)

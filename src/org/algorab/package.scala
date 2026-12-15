@@ -34,8 +34,16 @@ def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[(Table[SymbolId
   val (resolvedContext, resolvedPrograms) = Resolver(parsed)
   AlgorabProgram.registerSymbols(resolvedContext.symbols.entries)
 
-  val (symbols, typedPrograms) = Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
-  (symbols, InheritancePhase(symbols.entries, resolvedContext.scopes.entries)(typedPrograms))
+  val (typeContext, typedPrograms) = Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
+  (
+    typeContext.symbols,
+    InheritancePhase(
+      typeContext.symbols.entries,
+      resolvedContext.scopes.entries,
+      typeContext.types.collect:
+        case (id, Some(tpe)) => (id, tpe)
+    )(typedPrograms)
+  )
 
 /**
  * Run an Algorab program.

@@ -34,7 +34,7 @@ object InheritanceContext:
 
     rec(symbol, None)
     
-  def getType(symbol: SymbolId): Inheritance[Type] = InheritanceContext.getType(symbol)
+  def getType(symbol: SymbolId): Inheritance[Type] = get.types(symbol)
 
     /**
    * Check if the first type is a subtype of the second.
@@ -43,13 +43,14 @@ object InheritanceContext:
    * @param typeB the expected supertype
    * @return `true` if `typeA <: typeB`
    */
-  @tailrec
   def isSubtype(typeA: Type, typeB: Type): Inheritance[Boolean] = (typeA, typeB) match
     case (Type.Invalid, _)                                                          => true
     case (_, Type.Invalid)                                                          => true
     case (Type.Nothing, _)                                                          => true
     case (_, Type.Any)                                                              => true
     case (Type.Apply(Type.Array, List(elemA)), Type.Apply(Type.Array, List(elemB))) => isSubtype(elemA, elemB)
+    case (Type.Function(inputsA, outputA), Type.Function(inputsB, outputB)) =>
+      inputsA.sizeCompare(inputsB) == 0 && inputsB.zip(inputsA).forall(isSubtype) && isSubtype(outputA, outputB)
     case (Type.Instance(classA), Type.Instance(classB)) if classA != classB =>
       if classA == SymbolId.Invalid then false
       else isSubtype(
