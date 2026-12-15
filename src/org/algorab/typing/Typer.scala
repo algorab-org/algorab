@@ -514,6 +514,39 @@ object Typer:
 
       rec(typedExpr.tpe)
 
+    case resolved.Expr.AssignField(expr, member, right, position) =>
+      val typedExpr = typeExpr(expr)
+
+      def rec(tpe: typed.Type): typed.Expr =
+        tpe match
+          case typed.Type.Instance(id) => TypeContext.getInheritedMember(id, member) match
+            case Some(memberId) =>
+              val memberType = resolveDefinitionType(memberId)
+              typed.Expr.AssignField(typedExpr, memberId, typeExprTo(right, memberType), memberType, position)
+            case None =>
+              write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+              typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case typed.Type.Apply(tpe, args) =>
+            // TODO this logic might need to be refactored
+            val argsMap = tpe match
+              case typed.Type.Instance(symbol) =>
+                TypeContext.getDeclaration(symbol).asInstanceOf[resolved.Definition.Class].typeParams.zip(args).toMap
+              case typed.Type.TypeFunction(params, output) => params.zip(args).toMap
+              case _                                       => throw AssertionError("Apply on non-appliable type")
+
+            val result = rec(tpe)
+            result.withType(resolveGenerics(result.tpe, argsMap))
+
+          case typed.Type.Invalid =>
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
+          case _ =>
+            write(TypeError.UnknownMember(typedExpr.tpe, member, position))
+            typed.Expr.Invalid(typed.Type.Invalid, position)
+
+      rec(typedExpr.tpe)
+
     case resolved.Expr.Array(exprs, position) =>
       val typedExprs = exprs.map(typeExpr)
       val elementType = typedExprs.foldLeft(typed.Type.Nothing)((tpe, expr) => unify(tpe, expr.tpe))

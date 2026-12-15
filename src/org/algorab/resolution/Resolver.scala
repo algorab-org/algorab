@@ -405,6 +405,8 @@ object Resolver:
 
         case resolvedExpr => resolved.Expr.Select(resolvedExpr, member, position)
 
+    case raw.Expr.AssignField(expr, member, right, position) => resolved.Expr.AssignField(resolveExpr(expr), member, resolveExpr(right), position)
+
     case raw.Expr.This(position) =>
       val classOpt = get
         .scopePath

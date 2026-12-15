@@ -222,6 +222,18 @@ object ExprParser:
     )
   )
 
+  val assignFieldParser: AlgorabParser[Token, Expr] = Expr.AssignField.apply.tupled(
+    AlgorabParser.tokenPosition(
+      Parser.inOrder(
+        AlgorabParser.map(applyParser):
+          case Expr.Select(expr, member, _) => (expr, member)
+          case _ => Parser.backtrack,
+        AlgorabParser.token[Token.Equal],
+        Parser.commit(exprParser)
+      )
+    )
+  )
+
   val paramParser: AlgorabParser[Token, Param] = Parser.firstOf(
     Param.Varargs.apply.tupled(
       AlgorabParser.tokenPosition(
@@ -395,7 +407,6 @@ object ExprParser:
       ifParser,
       forParser,
       whileParser,
-      assignParser,
       binaryBoolOpParser
     ),
     "Valid expression"
@@ -406,6 +417,8 @@ object ExprParser:
       Parser.firstOf(
         importParser,
         definitionParser,
+        assignParser,
+        assignFieldParser,
         exprParser
       ),
       "Valid statement"

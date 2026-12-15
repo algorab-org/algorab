@@ -1,0 +1,8 @@
+class Foo with
+  mut val x: Int = 5
+
+val foo = Foo()
+println(foo.x)
+
+foo.x = 3
+println(foo.x)
