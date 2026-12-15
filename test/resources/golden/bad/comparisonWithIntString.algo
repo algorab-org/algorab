@@ -1,0 +1,19 @@
+mut val x = 0
+val y = 56
+
+if y + 45 <= "Hello" then
+  x = 1
+else
+  x = 2
+
+println(x)
+
+mut val w = 0
+val z = "Hello"
+
+if z + 45 <= 2 then
+  w = 1
+else
+  w = 2
+
+println(w)

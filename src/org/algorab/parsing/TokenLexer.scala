@@ -146,7 +146,7 @@ object TokenLexer:
     "mut" -> Token.Mut.apply,
     "class" -> Token.Class.apply,
     "extends" -> Token.Extends.apply,
-    "is" -> Token.Is.apply,
+    "with" -> Token.With.apply,
     "this" -> Token.This.apply,
     "package" -> Token.Package.apply,
     "import" -> Token.Import.apply,
@@ -261,7 +261,7 @@ object TokenLexer:
   )
 
   private def isLayoutStart(token: Token): Boolean = token match
-    case _: (Token.If | Token.Then | Token.Else | Token.For | Token.While | Token.Do | Token.In | Token.Equal | Token.Is) => true
+    case _: (Token.If | Token.Then | Token.Else | Token.For | Token.While | Token.Do | Token.In | Token.Equal | Token.With) => true
     case _                                                                                                                => false
 
   private def isLayoutEnd(token: Token): Boolean = token match
@@ -332,8 +332,10 @@ object TokenLexer:
         previousPosition = SourcePosition.Point(line, column)
       )
 
+    val lastTokenPosition = tokens.lastOption.fold(SourcePosition.Point(0, 0))(_.position.end)
+
     finalState.output ++ finalState.stack.init.collect:
-      case LayoutContext.Layout(column) => Token.DeIndent(SourcePosition.at(read[FileInfo].name, read[FileInfo].lineSpans.length, 0))
+      case LayoutContext.Layout(column) => Token.DeIndent(SourcePosition.at(read[FileInfo].name, lastTokenPosition.line, lastTokenPosition.column))
 
   /**
    * Parse a token list from a textual source code.

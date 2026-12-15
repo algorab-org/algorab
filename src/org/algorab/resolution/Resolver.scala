@@ -12,10 +12,10 @@ import org.algorab.ast.raw
 import org.algorab.ast.raw.Import.Selector
 import org.algorab.ast.raw.Param
 import org.algorab.ast.resolved
-import org.algorab.resolution.ResolutionContext.currentScope
 import org.algorab.util.SourcePosition
 import purelogic.*
 import scala.annotation.tailrec
+import org.algorab.resolution.ResolutionError.AssignNotVariable
 
 /**
  * The name resolution phase.
@@ -379,7 +379,16 @@ object Resolver:
         case Some(clazz) => write(ResolutionError.MemberReferenceWithoutThis(name, clazz.name, position))
         case _           =>
 
-      resolved.Expr.Assign(id, resolveExpr(expr), position)
+      //vérification de mut
+
+      get.symbols(id) match
+        case variable: Symbol.Variable =>
+          if !variable.mutable then write(ResolutionError.NotMutable(variable, position))
+          resolved.Expr.Assign(id, resolveExpr(expr), position)
+        case symbol =>
+          write(ResolutionError.AssignNotVariable(symbol, position))
+          resolved.Expr.Invalid(position)
+      
     case raw.Expr.Select(expr, member, position) =>
       resolveExpr(expr) match
         case resolvedExpr @ resolved.Expr.VarCall(symbol, symbolPosition) =>

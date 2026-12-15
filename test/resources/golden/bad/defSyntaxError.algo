@@ -1,0 +1,6 @@
+addition def(Int: a, Int: b):  =
+  mut val num1 = a
+  mut val num2 = b
+  return num1+num2
+
+addition("Hello","World","!")

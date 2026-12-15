@@ -1,0 +1,4 @@
+def foo(a: String): Unit =
+  println(a)
+
+foo()

@@ -320,11 +320,11 @@ enum Token derives CanEqual:
   case Extends(position: SourcePosition)
 
   /**
-   * The `is` symbol.
+   * The `with` symbol.
    *
    * @param position the source position of this token
    */
-  case Is(position: SourcePosition)
+  case With(position: SourcePosition)
 
   /**
    * The `this` symbol.
@@ -426,7 +426,7 @@ object Token:
     case Token.Mut          => "mut"
     case Token.Class        => "class"
     case Token.Extends      => "extends"
-    case Token.Is           => "is"
+    case Token.With         => "with"
     case Token.This         => "this"
     case Token.Package      => "package"
     case Token.Import       => "import"

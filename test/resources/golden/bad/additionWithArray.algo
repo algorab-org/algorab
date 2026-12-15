@@ -1,0 +1,3 @@
+mut val array = Array("a", "b", "c")
+
+array = array + 1
