@@ -72,6 +72,7 @@ case class ResolutionContext(
             constructor = SymbolId.Invalid,
             classParent = classParent,
             companionObject = symbols.next.max(id) + 1,
+            open = false,
             position = SourcePosition.BuiltIn
           )
         )
@@ -126,6 +127,8 @@ case class ResolutionContext(
           id = id,
           name = name,
           owner = Some(SymbolId.Root),
+          open = false,
+          overriding = false,
           position = SourcePosition.BuiltIn
         )
       )

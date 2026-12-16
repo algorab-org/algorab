@@ -3,6 +3,7 @@ package org.algorab.resolution
 import fansi.Str
 import org.algorab.AlgorabError
 import org.algorab.ast.Identifier
+import org.algorab.ast.Modifier
 import org.algorab.ast.Symbol
 import org.algorab.ast.SymbolId
 import org.algorab.show.Show
@@ -95,6 +96,10 @@ enum ResolutionError extends AlgorabError.Frontend:
    */
   case NotMutable(symbol: Symbol, position: SourcePosition)
 
+  case InvalidModifiers(symbol: Symbol, modifiers: List[Modifier], position: SourcePosition)
+
+  case MissingOpenClass(symbol: Symbol, parent: Symbol, position: SourcePosition)
+
   override def message: Show[Str] = this match
     case UnknownName(name, _)                         => str"No variable, function or type named $name found. Is it imported?"
     case ForwardDeclaration(symbol, _)                => str"${symbol.name} is used before its declaration. It is declared at ${symbol.position}."
@@ -108,3 +113,6 @@ enum ResolutionError extends AlgorabError.Frontend:
     case InvalidClassParent(parent, _)                => str"A class can only extend a class or a trait but ${parent.name} is neither."
     case AssignNotVariable(symbol, _)                 => str"${symbol.name} is not a variable"
     case NotMutable(symbol, _)                        => str"${symbol.name} is not mutable"
+    case InvalidModifiers(symbol, modifiers, _) =>
+      str"${symbol.name} cannot have the following modifiers: ${modifiers.map(_.name).mkString("\n- ", "\n- ", "")}"
+    case MissingOpenClass(symbol, parent, _) => str"${parent.name} needs to be open for ${symbol.name} to extend it"

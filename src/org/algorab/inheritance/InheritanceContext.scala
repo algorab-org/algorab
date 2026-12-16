@@ -32,7 +32,10 @@ object InheritanceContext:
       case Symbol.Invalid      => currentMatch
       case _                   => throw AssertionError("Instance of non-object/class")
 
-    rec(symbol, None)
+    getSymbol(symbol) match
+      case clazz: Symbol.Class => rec(clazz.classParent, None)
+      case obj: Symbol.Object  => None
+      case _                   => throw AssertionError(s"Instance of non-object/class")
     
   def getType(symbol: SymbolId): Inheritance[Type] = get.types(symbol)
 

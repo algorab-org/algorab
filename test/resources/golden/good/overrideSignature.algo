@@ -1,13 +1,13 @@
-class A
+open class A
 class B extends A
 
 -- A function is contravariant on its parameters and covariant on the return type
 
-class Foo with
-  def foo(value: B): A = value
+open class Foo with
+  open def foo(value: B): A = value
 
 class Bar extends Foo with
-  def foo(value: A): B = B()
+  override def foo(value: A): B = B()
 
 -- Only testing typechecking
 
