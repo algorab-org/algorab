@@ -33,13 +33,12 @@ object InheritancePhase:
           case Some(ownerId, overrided) =>
             InheritanceContext.declareOverride(symbol, overrided)
 
-            val overridedSymbol = InheritanceContext.getSymbol(symbol)
+            val overridedSymbol = InheritanceContext.getSymbol(overrided).asInstanceOf[Symbol.Function]
 
             val signature = InheritanceContext.getType(symbol)
             val overridedSignature = InheritanceContext.getType(overrided)
 
-            println(s"${functionSymbol.name} in $ownerId overrides in ${overridedSymbol.owner.get}")
-
+            if !overridedSymbol.open then write(InheritanceError.MissingOpenMethod(overrided, ownerId, overridedSymbol.owner.get, position))
             if !functionSymbol.overriding then write(InheritanceError.MissingOverride(symbol, overridedSymbol.owner.get, position))
 
             if !InheritanceContext.isSubtype(InheritanceContext.getType(symbol), InheritanceContext.getType(overrided)) then

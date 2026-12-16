@@ -199,8 +199,8 @@ object Resolver:
       checkModifiers(symbol, Set(Modifier.Mutable), modifiers)
     case raw.Definition.Function(modifiers, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
-      val symbol = ResolutionContext.declareTerm(Symbol.Function(_, name, None, modifiers.contains(Modifier.Override), position))
-      checkModifiers(symbol, Set(Modifier.Override), modifiers)
+      val symbol = ResolutionContext.declareTerm(Symbol.Function(_, name, None, modifiers.contains(Modifier.Open), modifiers.contains(Modifier.Override), position))
+      checkModifiers(symbol, Set(Modifier.Open, Modifier.Override), modifiers)
     case raw.Definition.Class(modifiers, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
 
@@ -219,7 +219,7 @@ object Resolver:
       val classScope = get.scopes.next
       val classConstructor = get.symbols.next + 1
       ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, SymbolId.AnyType, objectId, modifiers.contains(Modifier.Open), position)).asInstanceOf[Unit]
-      ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, false, position)).asInstanceOf[Unit]
+      ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, false, false, position)).asInstanceOf[Unit]
       checkModifiers(classId, Set(Modifier.Open), modifiers)
       update(ctx =>
         ctx.copy(

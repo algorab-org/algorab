@@ -1,0 +1,5 @@
+open class Animal with
+  def cry(): String = "Rrr!"
+
+class VGE extends Animal with
+  override def cry(): String = "Au revoir."

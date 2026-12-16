@@ -127,6 +127,7 @@ case class ResolutionContext(
           id = id,
           name = name,
           owner = Some(SymbolId.Root),
+          open = false,
           overriding = false,
           position = SourcePosition.BuiltIn
         )
