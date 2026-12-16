@@ -1,7 +1,7 @@
 -- Surprisingly works like this in Java.
 -- Perhaps this should be reworked later
 
-class Animal with
+open class Animal with
   val x = 2
 
 class Dog extends Animal with

@@ -1,4 +1,4 @@
-class Animal with
+open class Animal with
   def cry(): String = "Rrr!"
 
 class VGE extends Animal with

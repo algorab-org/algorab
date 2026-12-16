@@ -96,14 +96,14 @@ enum Token derives CanEqual:
    */
   case ParenClosed(position: SourcePosition)
 
-   /**
+  /**
    * The `[` symbol.
    *
    * @param position the source position of this token
    */
   case SquareOpen(position: SourcePosition)
 
-   /**
+  /**
    * The `]` symbol.
    *
    * @param position the source position of this token
@@ -316,6 +316,13 @@ enum Token derives CanEqual:
   case Mut(position: SourcePosition)
 
   /**
+   * The `open` symbol.
+   *
+   * @param position the source position of this token
+   */
+  case Open(position: SourcePosition)
+
+  /**
    * The `override` symbol.
    *
    * @param position the source position of this token
@@ -441,6 +448,7 @@ object Token:
     case Token.Def          => "def"
     case Token.Val          => "val"
     case Token.Mut          => "mut"
+    case Token.Open         => "open"
     case Token.Override     => "override"
     case Token.Class        => "class"
     case Token.Extends      => "extends"

@@ -1,4 +1,4 @@
-class Animal(name: String)
+open class Animal(name: String)
 
 class Dog extends Animal("Gamegie")
 class Cat(name: String) extends Animal(this.name)

@@ -218,9 +218,9 @@ object Resolver:
       val classId = get.symbols.next
       val classScope = get.scopes.next
       val classConstructor = get.symbols.next + 1
-      ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, SymbolId.AnyType, objectId, position)).asInstanceOf[Unit]
+      ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, SymbolId.AnyType, objectId, modifiers.contains(Modifier.Open), position)).asInstanceOf[Unit]
       ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, false, position)).asInstanceOf[Unit]
-      checkModifiers(classId, Set.empty, modifiers)
+      checkModifiers(classId, Set(Modifier.Open), modifiers)
       update(ctx =>
         ctx.copy(
           scopes = ctx.scopes
@@ -283,15 +283,18 @@ object Resolver:
               val parentSymbol = get.symbols(parentSymbolId)
               update(ctx => ctx.copy(symbols = ctx.symbols.withEntry(id, symbol.copy(classParent = parentSymbolId))))
               (
-                if parentSymbol.isInstanceOf[Symbol.Class] then resolved.Parent.Class(
-                  symbol = ResolutionContext.getLocalType(name, parentPosition),
-                  typeArgs = typeArgs.map(resolveType(_, parentPosition)),
-                  args = args.map(resolveArgument),
-                  position = parentPosition
-                )
-                else
-                  if parentSymbolId != SymbolId.Invalid then write(ResolutionError.InvalidClassParent(parentSymbol, parentPosition))
-                  resolved.Parent.Class(SymbolId.AnyType, Nil, Nil, parentPosition)
+                parentSymbol match
+                  case parentClassSymbol: Symbol.Class =>
+                    if !parentClassSymbol.open then write(ResolutionError.MissingOpenClass(symbol, parentClassSymbol, parentPosition))
+                    resolved.Parent.Class(
+                      symbol = ResolutionContext.getLocalType(name, parentPosition),
+                      typeArgs = typeArgs.map(resolveType(_, parentPosition)),
+                      args = args.map(resolveArgument),
+                      position = parentPosition
+                    )
+                  case _ =>
+                    if parentSymbolId != SymbolId.Invalid then write(ResolutionError.InvalidClassParent(parentSymbol, parentPosition))
+                    resolved.Parent.Class(SymbolId.AnyType, Nil, Nil, parentPosition)
                 ,
                 Nil
               )
