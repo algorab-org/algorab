@@ -29,15 +29,15 @@ object Value:
     case array: Array[Any]  => array.map(value => Value.toString(value.asInstanceOf[Value])).mkString("Array(", ", ", ")")
     case _                  => value.toString()
 
-  case class FunctionRef(id: SymbolId)
+  case class FunctionRef(id: FunctionId)
 
   object FunctionRef:
-    def apply(id: SymbolId): Value = new FunctionRef(id)
+    def apply(id: FunctionId): Value = new FunctionRef(id)
 
-  case class MethodRef(id: SymbolId, receiver: Value)
+  case class MethodRef(id: FunctionId, receiver: Value)
 
   object MethodRef:
-    def apply(id: SymbolId, receiver: Value): Value = new MethodRef(id, receiver)
+    def apply(id: FunctionId, receiver: Value): Value = new MethodRef(id, receiver)
 
   case class BuiltinFunction(f: Seq[Value] => Runtime[Value])
 

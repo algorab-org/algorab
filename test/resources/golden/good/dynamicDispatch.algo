@@ -1,0 +1,13 @@
+class Animal with
+  def cry(): String = "Rrr!"
+
+class Dog extends Animal
+
+class VGE extends Animal with
+  def cry(): String = "Au revoir."
+
+val dog: Animal = Dog()
+val vge: Animal = VGE()
+
+println(dog.cry())
+println(vge.cry())

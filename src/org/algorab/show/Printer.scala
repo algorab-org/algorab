@@ -50,7 +50,6 @@ object Printer:
         val line = source.slice(span.start, span.end)
         val arrowLine = " " * position.start.column + "^" * (position.end.column - position.start.column)
         val positionSize = math.log10(position.start.line).toInt + 1
-        println(positionSize)
         Str(s" ${position.start.line}|").overlay(marginColor) ++ line ++ Str(s"\n ${" " * positionSize}|").overlay(marginColor) ++ arrowLine
       else
         val span = info.lineSpans(position.start.line).merge(info.lineSpans(math.min(position.end.line, position.start.line + 2)))

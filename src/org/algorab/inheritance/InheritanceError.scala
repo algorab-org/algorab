@@ -1,0 +1,28 @@
+package org.algorab.inheritance
+
+import org.algorab.AlgorabError
+import org.algorab.ast.SymbolId
+import org.algorab.ast.typed.Type
+import org.algorab.util.SourcePosition
+import org.algorab.show.Show
+import fansi.Str
+import org.algorab.show.str
+import org.algorab.ast.Identifier
+import org.algorab.show.strStripMargin
+
+enum InheritanceError extends AlgorabError.Frontend:
+  case ParentSignatureMismatch(
+    name: Identifier,
+    owningClass: SymbolId,
+    parentClass: SymbolId,
+    signature: Type,
+    parentSignature: Type,
+    position: SourcePosition
+  )
+
+  override def message: Show[Str] = this match
+    case ParentSignatureMismatch(name, owningClass, parentClass, signature, parentSignature, position) =>
+      str"""$name's signature in $owningClass does not match its parent's defined in $parentClass
+           |In $owningClass: $signature
+           |In $parentClass: $parentSignature""".strStripMargin
+  

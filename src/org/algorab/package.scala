@@ -18,6 +18,7 @@ import purelogic.*
 import org.algorab.util.Table
 import org.algorab.ast.SymbolId
 import org.algorab.ast.Symbol
+import org.algorab.inheritance.InheritancePhase
 
 /**
  * Analyze an Algorab program represented by its sources.
@@ -33,7 +34,16 @@ def analyzeProgram(sources: (FileName, String)*): AlgorabProgram[(Table[SymbolId
   val (resolvedContext, resolvedPrograms) = Resolver(parsed)
   AlgorabProgram.registerSymbols(resolvedContext.symbols.entries)
 
-  Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
+  val (typeContext, typedPrograms) = Typer(resolvedContext.symbols, resolvedContext.scopes, resolvedContext.declarations)(resolvedPrograms)
+  (
+    typeContext.symbols,
+    InheritancePhase(
+      typeContext.symbols.entries,
+      resolvedContext.scopes.entries,
+      typeContext.types.collect:
+        case (id, Some(tpe)) => (id, tpe)
+    )(typedPrograms)
+  )
 
 /**
  * Run an Algorab program.

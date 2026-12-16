@@ -1,14 +1,15 @@
 package org.algorab.typing
 
 import org.algorab.ast.Identifier
+import org.algorab.ast.ScopeId
 import org.algorab.ast.Symbol
 import org.algorab.ast.SymbolId
 import org.algorab.ast.resolved
 import org.algorab.ast.typed.Type
+import org.algorab.resolution.ResolutionScope
 import org.algorab.util.Table
 import purelogic.*
-import org.algorab.ast.ScopeId
-import org.algorab.resolution.ResolutionScope
+import scala.annotation.tailrec
 
 /**
  * The context used during the typing phase.
@@ -34,7 +35,11 @@ object TypeContext:
    * @param declarations the declaration of each declared symbol, used for inference during the typing phase
    * @return a new type context with standard symbols types plus the given symbols and declaration
    */
-  def default(symbols: Table[SymbolId, Symbol], scopes: Table[ScopeId, ResolutionScope], declarations: Map[SymbolId, resolved.Definition]): TypeContext = TypeContext(
+  def default(
+      symbols: Table[SymbolId, Symbol],
+      scopes: Table[ScopeId, ResolutionScope],
+      declarations: Map[SymbolId, resolved.Definition]
+  ): TypeContext = TypeContext(
     symbols = symbols,
     scopes = scopes,
     declarations = declarations,
@@ -96,12 +101,19 @@ object TypeContext:
    * @param typeB the expected supertype
    * @return `true` if `typeA <: typeB`
    */
+  @tailrec
   def isSubtype(typeA: Type, typeB: Type): Typing[Boolean] = (typeA, typeB) match
     case (Type.Invalid, _)                                                          => true
     case (_, Type.Invalid)                                                          => true
     case (Type.Nothing, _)                                                          => true
     case (_, Type.Any)                                                              => true
     case (Type.Apply(Type.Array, List(elemA)), Type.Apply(Type.Array, List(elemB))) => isSubtype(elemA, elemB)
+    case (Type.Instance(classA), Type.Instance(classB)) if classA != classB =>
+      if classA == SymbolId.Invalid then false
+      else isSubtype(
+        Type.Instance(getSymbol(classA).asInstanceOf[Symbol.Class].classParent),
+        typeB
+      )
     case _                                                                          => typeA == typeB
 
   /**
@@ -119,3 +131,15 @@ object TypeContext:
    * @return the untyped definition of the symbol
    */
   def getDeclaration(symbol: SymbolId): Typing[resolved.Definition] = get.declarations(symbol)
+
+  def getInheritedScopes(symbol: SymbolId): Typing[List[ScopeId]] = getSymbol(symbol) match
+    case clazz: Symbol.Class => clazz.memberScope :: getInheritedScopes(clazz.classParent)
+    case obj: Symbol.Object  => List(obj.memberScope)
+    case Symbol.Invalid      => Nil
+    case _                   => throw AssertionError("Instance of non-object/class")
+
+  def getInheritedMember(symbol: SymbolId, member: Identifier): Typing[Option[SymbolId]] = getInheritedScopes(symbol)
+    .view
+    .flatMap(get.scopes.get(_).flatMap(_.localTerms.get(member)))
+    .map(_._1)
+    .headOption

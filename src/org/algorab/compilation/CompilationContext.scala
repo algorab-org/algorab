@@ -2,13 +2,16 @@ package org.algorab.compilation
 
 import io.github.iltotore.iron.assume
 import io.github.iltotore.iron.autoRefine
+import org.algorab.ast.FunctionId
 import org.algorab.ast.InstructionPosition
+import org.algorab.ast.Symbol
 import org.algorab.ast.SymbolId
+import org.algorab.ast.compiled.ClassInfo
 import org.algorab.ast.compiled.Function
 import org.algorab.ast.compiled.Instruction
 import org.algorab.util.SourcePosition
+import org.algorab.util.Table
 import purelogic.*
-import org.algorab.ast.Symbol
 
 //TODO use symbol table:
 // - owner is package or root => global
@@ -23,7 +26,9 @@ import org.algorab.ast.Symbol
  * @param position the position of the next instruction, can be different from `instructions`' size
  */
 case class CompilationContext(
-    functions: Map[SymbolId, Function],
+    functions: Table[FunctionId, Function],
+    classes: Map[SymbolId, ClassInfo],
+    implementations: Map[SymbolId, FunctionId],
     globals: Map[SymbolId, SymbolId],
     members: Map[SymbolId, SymbolId],
     instructions: Seq[Instruction],
@@ -37,7 +42,9 @@ object CompilationContext:
    * Contains standard symbols.
    */
   val default: CompilationContext = CompilationContext(
-    functions = Map.empty,
+    functions = Table(Map.empty, FunctionId(1)),
+    classes = Map.empty,
+    Map.empty,
     globals = Map(
       SymbolId.UnitTerm -> SymbolId.Invalid,
       SymbolId.ToFloatTerm -> SymbolId.Invalid,
@@ -83,14 +90,37 @@ object CompilationContext:
   /**
    * Add a compiled function.
    *
-   * @param symbol the function's symbol
+   * @param id the function's symbol
    * @param function the compiled form of the function
    */
-  def addFunction(symbol: SymbolId, function: Function): Compilation[Unit] = update(ctx =>
+  def addFunction(id: SymbolId, function: Function): Compilation[FunctionId] = modify: ctx =>
+    val functionId =
+      if id == SymbolId.Root then FunctionId.Root
+      else ctx.functions.next
+
+    (
+      functionId,
+      ctx.copy(
+        functions = ctx.functions.withEntry(functionId, function),
+        implementations = ctx.implementations.updated(id, functionId)
+      )
+    )
+
+  /**
+   * Add a compiled class.
+   *
+   * @param symbol the function's symbol
+   * @param info the compiled form of the class
+   */
+  def addClass(symbol: SymbolId, info: ClassInfo): Compilation[Unit] = update(ctx =>
     ctx.copy(
-      functions = ctx.functions.updated(symbol, function)
+      classes = ctx.classes.updated(symbol, info)
     )
   )
+
+  def getClass(symbol: SymbolId): Compilation[ClassInfo] = get.classes(symbol)
+
+  def getImplementation(symbol: SymbolId): Compilation[FunctionId] = get.implementations(symbol)
 
   /**
    * Check if the given definition is global.
@@ -112,6 +142,8 @@ object CompilationContext:
     )
   )
 
+  def getOwningClass(symbol: SymbolId): Compilation[Option[SymbolId]] = get.members.get(symbol)
+
   /**
    * Check if the given definition is a member.
    *
@@ -127,10 +159,10 @@ object CompilationContext:
    */
   def declareMember(symbol: SymbolId, owner: SymbolId): Compilation[Unit] =
     update(ctx =>
-    ctx.copy(
-      members = ctx.members.updated(symbol, owner)
+      ctx.copy(
+        members = ctx.members.updated(symbol, owner)
+      )
     )
-  )
 
   /**
    * Emit an [[Instruction.Store]] or an [[Instruction.StoreGlobal]] depending on

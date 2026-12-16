@@ -57,7 +57,7 @@ case class ResolutionContext(
    * @param name the name of the symbol to declare
    * @return a copy of this context with the new symbol
    */
-  def declarePredefType(id: SymbolId, name: Identifier): ResolutionContext = this
+  def declarePredefType(id: SymbolId, name: Identifier, classParent: SymbolId = SymbolId.AnyType): ResolutionContext = this
     .updateCurrentScope(_.withLocalType(name, id))
     .copy(
       symbols =
@@ -70,6 +70,7 @@ case class ResolutionContext(
             owner = Some(SymbolId.Root),
             memberScope = ScopeId.Invalid,
             constructor = SymbolId.Invalid,
+            classParent = classParent,
             companionObject = symbols.next.max(id) + 1,
             position = SourcePosition.BuiltIn
           )
@@ -151,7 +152,7 @@ object ResolutionContext:
       next = ScopeId(1)
     )
   )
-    .declarePredefType(SymbolId.AnyType, Identifier("Any"))
+    .declarePredefType(SymbolId.AnyType, Identifier("Any"), classParent = SymbolId.Invalid)
     .declarePredefType(SymbolId.UnitType, Identifier("Unit"))
     .declarePredefType(SymbolId.BooleanType, Identifier("Boolean"))
     .declarePredefType(SymbolId.IntType, Identifier("Int"))

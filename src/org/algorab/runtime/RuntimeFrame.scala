@@ -3,6 +3,7 @@ package org.algorab.runtime
 import org.algorab.ast.InstructionPosition
 import org.algorab.ast.SymbolId
 import org.algorab.ast.Value
+import org.algorab.ast.FunctionId
 
 /**
  * A runtime call frame containing the execution state of a function.
@@ -13,7 +14,7 @@ import org.algorab.ast.Value
  * @param stack the current value stack
  */
 case class RuntimeFrame(
-    currentFunction: SymbolId,
+    currentFunction: FunctionId,
     position: InstructionPosition,
     variables: Map[SymbolId, Value],
     stack: List[Value]
@@ -28,7 +29,7 @@ object RuntimeFrame:
    * @param stack the initial stack
    * @return the initialized runtime frame
    */
-  def default(currentFunction: SymbolId, stack: List[Value]): RuntimeFrame = RuntimeFrame(
+  def default(currentFunction: FunctionId, stack: List[Value]): RuntimeFrame = RuntimeFrame(
     currentFunction = currentFunction,
     position = InstructionPosition(0),
     variables = Map.empty,

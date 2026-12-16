@@ -77,6 +77,8 @@ enum ResolutionError extends AlgorabError.Frontend:
    */
   case InvalidThis(position: SourcePosition)
 
+  case InvalidClassParent(parent: Symbol, position: SourcePosition)
+
   /**
    * The symbol was used as a variable while not being a variable.
    *
@@ -103,5 +105,6 @@ enum ResolutionError extends AlgorabError.Frontend:
     case NestedFunctionNotImplemented(_)              => "You can only declare functions at the top level of the file."
     case MemberReferenceWithoutThis(member, clazz, _) => str"$member is a member of class $clazz. Use `this.$member` instead."
     case InvalidThis(_)                               => str"${Identifier("this")} can only be used inside a class."
+    case InvalidClassParent(parent, _)                => str"A class can only extend a class or a trait but ${parent.name} is neither."
     case AssignNotVariable(symbol, _)                 => str"${symbol.name} is not a variable"
     case NotMutable(symbol, _)                        => str"${symbol.name} is not mutable"
