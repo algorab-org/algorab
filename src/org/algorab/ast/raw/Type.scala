@@ -15,6 +15,12 @@ enum Type derives CanEqual:
    */
   case Ref(name: Identifier)
 
+  /**
+   * A reference to an applied definition.
+   *
+   * @param tpe the type of the applied definition
+   * @param args the type arguments of the applied definition
+   */
   case Apply(tpe: Type, args: List[Type])
 
   /**

@@ -52,6 +52,13 @@ enum TypeError extends AlgorabError.Frontend:
    */
   case ApplyMismatch(expectedParams: List[Type], got: List[Type], position: SourcePosition)
 
+  /**
+   * The passed arguments do not match the type expected parameters.
+   *
+   * @param expectedParams the parameters to fill
+   * @param got the passed arguments
+   * @param position the source position where the error occurred
+   */
   case TypeApplyMismatch(expectedParams: List[SymbolId], got: List[Type], position: SourcePosition)
 
   case IllegalVariadic(position: SourcePosition)
