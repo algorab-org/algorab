@@ -183,8 +183,9 @@ object Resolver:
 
     (resolvedTypeParams, resolvedParams)
 
-  def checkModifiers(allowed: Set[Modifier], modifiers: List[Modifier]): Resolution[Unit] =
+  def checkModifiers(symbol: SymbolId, allowed: Set[Modifier], modifiers: List[Modifier]): Resolution[Unit] =
     val blacklisted = modifiers.filterNot(allowed.contains)
+    if !blacklisted.isEmpty then write(ResolutionError.InvalidModifiers(get.symbols(symbol), blacklisted, position))
 
   /**
    * Declare the given definition.
@@ -194,11 +195,13 @@ object Resolver:
    */
   def declareDefinition(definition: raw.Definition, isBlock: Boolean): Resolution[Unit] = definition match
     case raw.Definition.Val(modifiers, name, _, expr, position) =>
-      ResolutionContext.declareTerm(Symbol.Variable(_, name, None, modifiers.contains(Modifier.Mutable), position), initialized = !isBlock).asInstanceOf[Unit]
-    case raw.Definition.Function(_, name, _, _, _, body, position) =>
+      val symbol = ResolutionContext.declareTerm(Symbol.Variable(_, name, None, modifiers.contains(Modifier.Mutable), position), initialized = !isBlock)
+      checkModifiers(symbol, Set(Modifier.Mutable), modifiers)
+    case raw.Definition.Function(modifiers, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
-      ResolutionContext.declareTerm(Symbol.Function(_, name, None, position)).asInstanceOf[Unit]
-    case raw.Definition.Class(_, name, _, _, _, body, position) =>
+      val symbol = ResolutionContext.declareTerm(Symbol.Function(_, name, None, modifiers.contains(Modifier.Override), position))
+      checkModifiers(symbol, Set(Modifier.Override), modifiers)
+    case raw.Definition.Class(modifiers, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
 
       val (objectId, objectSymbol) = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
@@ -216,7 +219,8 @@ object Resolver:
       val classScope = get.scopes.next
       val classConstructor = get.symbols.next + 1
       ResolutionContext.declareType(Symbol.Class(_, name, None, classScope, classConstructor, SymbolId.AnyType, objectId, position)).asInstanceOf[Unit]
-      ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, position)).asInstanceOf[Unit]
+      ResolutionContext.declareSymbol(Symbol.Function(classConstructor, Identifier("apply"), None, false, position)).asInstanceOf[Unit]
+      checkModifiers(classId, Set.empty, modifiers)
       update(ctx =>
         ctx.copy(
           scopes = ctx.scopes

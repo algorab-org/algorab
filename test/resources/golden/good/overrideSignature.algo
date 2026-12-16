@@ -7,7 +7,7 @@ class Foo with
   def foo(value: B): A = value
 
 class Bar extends Foo with
-  def foo(value: A): B = B()
+  override def foo(value: A): B = B()
 
 -- Only testing typechecking
 

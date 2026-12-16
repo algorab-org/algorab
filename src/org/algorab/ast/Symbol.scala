@@ -8,8 +8,8 @@ import org.algorab.util.SourcePosition
 sealed trait Symbol derives CanEqual:
 
   /**
-    * The id of this symbol.
-    */
+   * The id of this symbol.
+   */
   def id: SymbolId
 
   /**
@@ -41,8 +41,8 @@ object Symbol:
      * @return a copy of this symbol with the new owner
      */
     def withOwner(owner: SymbolId): Symbol.Valid = this match
-      case Variable(id, name, _, mutable, position) => Variable(id, name, Some(owner), mutable, position)
-      case Function(id, name, _, position)          => Function(id, name, Some(owner), position)
+      case Variable(id, name, _, mutable, position)    => Variable(id, name, Some(owner), mutable, position)
+      case Function(id, name, _, overriding, position) => Function(id, name, Some(owner), overriding, position)
       case Class(id, name, _, memberScope, constructor, classParent, companionObject, position) =>
         Class(id, name, Some(owner), memberScope, constructor, classParent, companionObject, position)
       case Object(id, name, _, memberScope, companionClass, position) => Object(id, name, Some(owner), memberScope, companionClass, position)
@@ -88,6 +88,7 @@ object Symbol:
       id: SymbolId,
       name: Identifier,
       owner: Option[SymbolId],
+      overriding: Boolean,
       position: SourcePosition
   ) extends Valid
 

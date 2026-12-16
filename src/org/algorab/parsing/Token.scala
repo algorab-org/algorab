@@ -316,6 +316,13 @@ enum Token derives CanEqual:
   case Mut(position: SourcePosition)
 
   /**
+   * The `override` symbol.
+   *
+   * @param position the source position of this token
+   */
+  case Override(position: SourcePosition)
+
+  /**
    * The `class` symbol.
    *
    * @param position the source position of this token
@@ -434,6 +441,7 @@ object Token:
     case Token.Def          => "def"
     case Token.Val          => "val"
     case Token.Mut          => "mut"
+    case Token.Override     => "override"
     case Token.Class        => "class"
     case Token.Extends      => "extends"
     case Token.With         => "with"

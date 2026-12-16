@@ -18,11 +18,10 @@ object InheritancePhase:
 
     override def visitDefinition(definition: Definition): Definition = definition match
       case Definition.Function(symbol, params, retType, body, position) =>
+        val functionSymbol = InheritanceContext.getSymbol(symbol).asInstanceOf[Symbol.Function]
         val overridedOpt = 
           for
-            ownerId <- InheritanceContext
-              .getSymbol(symbol)
-              .owner
+            ownerId <- functionSymbol.owner
             
             if InheritanceContext.getSymbol(ownerId).isInstanceOf[Symbol.Class | Symbol.Object]
 
@@ -35,10 +34,13 @@ object InheritancePhase:
             InheritanceContext.declareOverride(symbol, overrided)
 
             val overridedSymbol = InheritanceContext.getSymbol(symbol)
-            //TODO check overriding symbol signature
 
             val signature = InheritanceContext.getType(symbol)
             val overridedSignature = InheritanceContext.getType(overrided)
+
+            println(s"${functionSymbol.name} in $ownerId overrides in ${overridedSymbol.owner.get}")
+
+            if !functionSymbol.overriding then write(InheritanceError.MissingOverride(symbol, overridedSymbol.owner.get, position))
 
             if !InheritanceContext.isSubtype(InheritanceContext.getType(symbol), InheritanceContext.getType(overrided)) then
               write(InheritanceError.ParentSignatureMismatch(
@@ -51,7 +53,9 @@ object InheritancePhase:
               ))
 
             Definition.Function(overrided, params, retType, body, position)
-          case _ => super.visitDefinition(definition)
+          case None =>
+            if functionSymbol.overriding then write(InheritanceError.InvalidOverride(symbol, position))
+            super.visitDefinition(definition)
         
       case _ => super.visitDefinition(definition)
 

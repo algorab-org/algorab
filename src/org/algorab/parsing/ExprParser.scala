@@ -196,6 +196,7 @@ object ExprParser:
 
   val modifiers: PartialFunction[Token, Modifier] =
     case _: Token.Mut => Modifier.Mutable
+    case _: Token.Override => Modifier.Override
 
   val modifiersParser: AlgorabParser[Token, List[Modifier]] = Parser.repeat(Parser.matching(modifiers))
 

@@ -4,7 +4,7 @@ class Animal with
 class Dog extends Animal
 
 class VGE extends Animal with
-  def cry(): String = "Au revoir."
+  override def cry(): String = "Au revoir."
 
 val dog: Animal = Dog()
 val vge: Animal = VGE()

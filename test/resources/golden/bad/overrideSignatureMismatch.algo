@@ -7,4 +7,4 @@ class Foo with
   def foo(value: A): B = B()
 
 class Bar extends Foo with
-  def foo(value: B): A = value
+  override def foo(value: B): A = value
