@@ -8,6 +8,7 @@ import org.algorab.ast.SymbolId
 import org.algorab.show.Show
 import org.algorab.show.str
 import org.algorab.util.SourcePosition
+import org.algorab.ast.Modifier
 
 /**
  * An error occurring during the name resolution phase.
@@ -95,6 +96,8 @@ enum ResolutionError extends AlgorabError.Frontend:
    */
   case NotMutable(symbol: Symbol, position: SourcePosition)
 
+  case IllegalModifiers(symbol: Symbol, modifiers: List[Modifier], position: SourcePosition)
+
   override def message: Show[Str] = this match
     case UnknownName(name, _)                         => str"No variable, function or type named $name found. Is it imported?"
     case ForwardDeclaration(symbol, _)                => str"${symbol.name} is used before its declaration. It is declared at ${symbol.position}."
@@ -108,3 +111,4 @@ enum ResolutionError extends AlgorabError.Frontend:
     case InvalidClassParent(parent, _)                => str"A class can only extend a class or a trait but ${parent.name} is neither."
     case AssignNotVariable(symbol, _)                 => str"${symbol.name} is not a variable"
     case NotMutable(symbol, _)                        => str"${symbol.name} is not mutable"
+    case IllegalModifiers(symbol, modifiers, _)       => str"${symbol.name} cannot have the following modifiers: ${modifiers.map(_.name).mkString("\n- ", "\n- ", "")}"

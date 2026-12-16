@@ -16,6 +16,7 @@ import org.algorab.util.SourcePosition
 import purelogic.*
 import scala.annotation.tailrec
 import org.algorab.resolution.ResolutionError.AssignNotVariable
+import org.algorab.ast.Modifier
 
 /**
  * The name resolution phase.
@@ -182,6 +183,9 @@ object Resolver:
 
     (resolvedTypeParams, resolvedParams)
 
+  def checkModifiers(allowed: Set[Modifier], modifiers: List[Modifier]): Resolution[Unit] =
+    val blacklisted = modifiers.filterNot(allowed.contains)
+
   /**
    * Declare the given definition.
    *
@@ -189,12 +193,12 @@ object Resolver:
    * @param isBlock whether this definition resides in a [[raw.Expr.Block]] or not
    */
   def declareDefinition(definition: raw.Definition, isBlock: Boolean): Resolution[Unit] = definition match
-    case raw.Definition.Val(name, _, expr, mutable, position) =>
-      ResolutionContext.declareTerm(Symbol.Variable(_, name, None, mutable, position), initialized = !isBlock).asInstanceOf[Unit]
-    case raw.Definition.Function(name, _, _, _, body, position) =>
+    case raw.Definition.Val(modifiers, name, _, expr, position) =>
+      ResolutionContext.declareTerm(Symbol.Variable(_, name, None, modifiers.contains(Modifier.Mutable), position), initialized = !isBlock).asInstanceOf[Unit]
+    case raw.Definition.Function(_, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
       ResolutionContext.declareTerm(Symbol.Function(_, name, None, position)).asInstanceOf[Unit]
-    case raw.Definition.Class(name, _, _, _, body, position) =>
+    case raw.Definition.Class(_, name, _, _, _, body, position) =>
       if ResolutionContext.currentScope.owner.isEmpty then write(ResolutionError.NestedFunctionNotImplemented(position))
 
       val (objectId, objectSymbol) = ResolutionContext.currentScope.localTerms.get(name).map((id, _) => (id, get.symbols(id))) match
@@ -229,7 +233,8 @@ object Resolver:
    * @return a representation of the same definition with all its names resolved
    */
   def resolveDefinition(definition: raw.Definition): Resolution[List[resolved.Definition]] = definition match
-    case raw.Definition.Val(name, tpe, expr, mutable, position) =>
+    case raw.Definition.Val(modifiers, name, tpe, expr, position) =>
+      val mutable = modifiers.contains(Modifier.Mutable)
       ResolutionContext.initializeLocalTerm(name)
       List(
         ResolutionContext.assignDeclaration(ResolutionContext.getLocalTerm(name, position))(
@@ -242,7 +247,7 @@ object Resolver:
           )
         )
       )
-    case raw.Definition.Function(name, typeParams, params, retType, body, position) =>
+    case raw.Definition.Function(_, name, typeParams, params, retType, body, position) =>
       val id = ResolutionContext.getLocalTerm(name, position)
       ResolutionContext.inNewScope(Some(id))(
         List(
@@ -259,8 +264,8 @@ object Resolver:
             )
         )
       )
-    // TODO add `this` keyword, force instance symbols to explictly use `this` (check if owner is a class)
-    case raw.Definition.Class(name, typeParams, params, parents, definitions, position) =>
+    
+    case raw.Definition.Class(_, name, typeParams, params, parents, definitions, position) =>
       val id = ResolutionContext.getLocalType(name, position)
       val symbol = get.symbols(id).asInstanceOf[Symbol.Class]
       ResolutionContext.inScope(symbol.memberScope):

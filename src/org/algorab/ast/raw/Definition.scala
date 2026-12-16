@@ -4,6 +4,7 @@ import org.algorab.ast.Identifier
 import org.algorab.ast.raw.Expr
 import org.algorab.ast.raw.Type
 import org.algorab.util.SourcePosition
+import org.algorab.ast.Modifier
 
 /**
  * A definition such as variable or function declaration.
@@ -19,7 +20,7 @@ enum Definition:
    * @param mutable whether or not this variable is mutable
    * @param position the source position of this definition
    */
-  case Val(name: Identifier, tpe: Type, expr: Expr, mutable: Boolean, position: SourcePosition)
+  case Val(modifiers: List[Modifier], name: Identifier, tpe: Type, expr: Expr, position: SourcePosition)
 
   /**
    * A function declaration.
@@ -31,7 +32,7 @@ enum Definition:
    * @param expr the function's RHS
    * @param position the source position of this definition
    */
-  case Function(name: Identifier, typeParams: List[Identifier], params: List[Param], retType: Type, body: Expr, position: SourcePosition)
+  case Function(modifiers: List[Modifier], name: Identifier, typeParams: List[Identifier], params: List[Param], retType: Type, body: Expr, position: SourcePosition)
 
   /**
    * A class declaration.
@@ -43,7 +44,9 @@ enum Definition:
    * @param definitions the class's members
    * @param position the source position of this definition
    */
-  case Class(name: Identifier, typeParams: List[Identifier], params: List[Param], parents: List[Parent], definitions: List[Definition], position: SourcePosition)
+  case Class(modifiers: List[Modifier], name: Identifier, typeParams: List[Identifier], params: List[Param], parents: List[Parent], definitions: List[Definition], position: SourcePosition)
+
+  def modifiers: List[Modifier]
 
   /**
    * The source position of this definition.

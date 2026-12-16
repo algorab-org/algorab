@@ -8,6 +8,7 @@ import org.algorab.util.FileName
 import org.algorab.util.SourcePosition
 import purelogic.*
 import scala.annotation.tailrec
+import org.algorab.ast.Modifier
 
 /**
  * A [[org.algorab.ast.raw\.Expr]] parser.
@@ -193,10 +194,15 @@ object ExprParser:
     )
   )
 
-  val valDefParser: AlgorabParser[Token, Definition] =
-    val (mutable, name, tpe, expr, position) = AlgorabParser.tokenPosition(
+  val modifiers: PartialFunction[Token, Modifier] =
+    case _: Token.Mut => Modifier.Mutable
+
+  val modifiersParser: AlgorabParser[Token, List[Modifier]] = Parser.repeat(Parser.matching(modifiers))
+
+  val valDefParser: AlgorabParser[Token, Definition] = Definition.Val.apply.tupled(
+    AlgorabParser.tokenPosition(
       Parser.inOrder(
-        Parser.firstOf(Parser.as(AlgorabParser.token[Token.Mut], true), false),
+        modifiersParser,
         AlgorabParser.token[Token.Val],
         Parser.commit(Parser.inOrder(
           identifierParser,
@@ -209,8 +215,7 @@ object ExprParser:
         ))
       )
     )
-
-    Definition.Val(name, tpe, expr, mutable, position)
+  )
 
   val assignParser: AlgorabParser[Token, Expr] = Expr.Assign.apply.tupled(
     AlgorabParser.tokenPosition(
@@ -269,6 +274,7 @@ object ExprParser:
   val funDefParser: AlgorabParser[Token, Definition] = Definition.Function.apply.tupled(
     AlgorabParser.tokenPosition(
       Parser.inOrder(
+        modifiersParser,
         AlgorabParser.token[Token.Def],
         Parser.commit(Parser.inOrder(
           identifierParser,
@@ -311,6 +317,7 @@ object ExprParser:
   val classDefParser: AlgorabParser[Token, Definition] = Definition.Class.apply.tupled(
     AlgorabParser.tokenPosition(
       Parser.inOrder(
+        modifiersParser,
         AlgorabParser.token[Token.Class],
         Parser.commit(Parser.inOrder(
           identifierParser,
