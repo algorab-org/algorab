@@ -227,6 +227,16 @@ enum Expr:
   case Select(expr: Expr, member: Identifier, position: SourcePosition)
 
   /**
+   * A value assignation to a field.
+   *
+   * @param expr the expression whose value is to be assigned
+   * @param member the name of the variable to assign to
+   * @param right the RHS
+   * @param position the source position of this declaration
+   */
+  case AssignField(expr: Expr, member: Identifier, right: Expr, position: SourcePosition)
+
+  /** 
    * A reference to the current instance.
    *
    * @param position the source position of this declaration

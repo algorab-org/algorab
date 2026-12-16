@@ -280,6 +280,12 @@ object Compiler:
     case Expr.Select(expr, member, _, position) =>
       compileExpr(expr)
       CompilationContext.emit(Instruction.LoadSelect(member, position))
+
+    case Expr.AssignField(expr, member, right, _, position) =>
+      compileExpr(right)
+      compileExpr(expr)
+      CompilationContext.emit(Instruction.StoreSelect(member, position))
+    
     case Expr.Instantiate(classId, args, _, position) =>
       args.foreach(compileExpr)
       CompilationContext.emit(Instruction.Instantiate(classId, position))

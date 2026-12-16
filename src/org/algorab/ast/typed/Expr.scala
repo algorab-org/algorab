@@ -261,6 +261,17 @@ enum Expr:
    */
   case Select(expr: Expr, member: SymbolId, tpe: Type, position: SourcePosition)
 
+  /**
+    * A value assignation to a field.
+    *
+    * @param expr the expression whose value is to be assigned
+    * @param member the name of the variable to assign to
+    * @param right the RHS
+    * @param tpe this expression's type
+    * @param position the source position of this declaration
+    */
+  case AssignField(expr: Expr, member: SymbolId, right: Expr, tpe: Type, position: SourcePosition)
+
   case Instantiate(classId: SymbolId, args: List[Expr], tpe: Type, position: SourcePosition)
 
   /**
