@@ -34,9 +34,22 @@ enum RuntimeError extends AlgorabError:
    */
   case Console(error: ConsoleError, position: SourcePosition)
 
+  /**
+   * The given value does not match the expected type.
+   *
+   * @param size the expected size
+   * @param index the actual index
+   * @param position the source position where the error occurred
+   */
   case IndexOutOfBound(size: Int, index: Int, position: SourcePosition)
 
+  /**
+    * Attempted to divide by zero.
+    *
+    * @param position the source position where the error occurred
+    */
   case DivisionByZero(position: SourcePosition)
+
   /**
    * The source position where the error occurred.
    */

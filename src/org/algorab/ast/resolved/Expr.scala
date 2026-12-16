@@ -227,6 +227,11 @@ enum Expr:
    */
   case Select(expr: Expr, member: Identifier, position: SourcePosition)
 
+  /**
+   * A reference to the current instance.
+   *
+   * @param position the source position of this declaration
+   */
   case This(classId: SymbolId, position: SourcePosition)
 
   case Instantiate(classId: SymbolId, typeArgs: List[Type], args: List[Expr], position: SourcePosition)
